@@ -967,3 +967,432 @@ html, body {
   0%, 100% { opacity: 0.65; }
   50% { opacity: 1; }
 }
+
+/* Hide top wish-bar, Jiaobei toast, and tube status-hint during centered BaZi overhead reading */
+body.bazi-active .wish-bar,
+body.bazi-active .jiaobei-toast,
+body.bazi-active .status-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* BaZi antique letter paper interactive overlay */
+.bazi-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 26;
+}
+
+.bazi-lore-tip {
+  position: fixed;
+  width: 268px;
+  padding: 18px 20px;
+  border-radius: 8px;
+  background: rgba(28, 19, 13, 0.88);
+  border: 1px solid rgba(208, 168, 102, 0.56);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  transform: scale(var(--ui-scale));
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.bazi-lore-tip.is-compact-top {
+  width: min(560px, 76vw);
+  padding: 10px 16px;
+  transform: translateX(-50%) scale(var(--ui-scale));
+  transform-origin: top center;
+}
+
+.bazi-lore-tip.is-compact-top .bazi-tip-title {
+  display: inline;
+  margin: 0 8px 0 0;
+  padding: 0;
+  border: none;
+  font-size: 16.5px;
+}
+
+.bazi-lore-tip.is-compact-top .bazi-tip-body {
+  display: inline;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.bazi-lore-tip.is-compact-top .bazi-tip-sub {
+  display: none;
+}
+
+.bazi-tip-title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: #f3c872;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(208, 168, 102, 0.28);
+}
+
+.bazi-tip-body {
+  font-family: var(--font-body);
+  font-size: 18px;
+  line-height: 1.62;
+  color: #f2e4c4;
+  margin: 0;
+}
+
+.bazi-tip-body strong,
+.bazi-tip-sub strong {
+  color: #f3c872;
+  font-weight: 700;
+}
+
+.bazi-tip-sub {
+  font-family: var(--font-body);
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: rgba(236, 214, 172, 0.84);
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(208, 168, 102, 0.26);
+}
+
+.bazi-form {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bazi-input {
+  position: fixed;
+  pointer-events: auto;
+  background: rgba(252, 242, 216, 0.62);
+  border: 1px dashed rgba(142, 54, 38, 0.62);
+  border-radius: 3px;
+  color: #24160e;
+  font-family: "Consolas", "Microsoft YaHei", monospace;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.05;
+  text-align: center;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.04em;
+  outline: none;
+  padding: 0;
+  box-shadow: inset 0 0 8px rgba(120, 82, 42, 0.12);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.bazi-input-year {
+  font-size: 18px;
+  line-height: 1.0;
+  letter-spacing: 0.01em;
+}
+
+.bazi-input::placeholder {
+  color: rgba(122, 82, 48, 0.48);
+  font-weight: 500;
+}
+
+.bazi-input:focus {
+  background: rgba(255, 248, 228, 0.90);
+  border-style: solid;
+  border-color: #a83222;
+  box-shadow: 0 0 0 2px rgba(186, 128, 42, 0.28);
+}
+
+.bazi-gender-btn {
+  position: fixed;
+  pointer-events: auto;
+  background: rgba(143, 35, 24, 0.10);
+  border: 1.5px solid rgba(143, 35, 24, 0.62);
+  border-radius: 4px;
+  color: #7c1f16;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.bazi-gender-btn:hover {
+  background: rgba(143, 35, 24, 0.22);
+}
+
+.bazi-submit-btn {
+  position: fixed;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #b02d20 0%, #861e15 100%);
+  border: 1.5px solid #e0b468;
+  border-radius: 5px;
+  color: #fff2d4;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.18;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(84, 18, 12, 0.42);
+  transition: transform 0.14s ease, filter 0.16s ease;
+}
+
+.bazi-submit-btn:hover {
+  filter: brightness(1.09);
+  transform: translateY(-1px);
+}
+
+.bazi-submit-btn:active {
+  transform: translateY(1px);
+}
+
+/* Pixel-locked native DOM back reading layer (multiply blend makes ink soak into aged Xuan paper!) */
+.bazi-back-dom {
+  position: fixed;
+  pointer-events: auto;
+  user-select: text;
+  box-sizing: border-box;
+  padding: calc(48 * var(--pu)) calc(58 * var(--pu)) calc(44 * var(--pu));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(10 * var(--pu));
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  z-index: 27;
+}
+
+.bazi-back-dom.is-visible {
+  opacity: 1;
+}
+
+.bd-header {
+  text-align: center;
+  padding-bottom: calc(10 * var(--pu));
+  border-bottom: 1.5px solid rgba(136, 56, 40, 0.42);
+}
+
+.bd-title {
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", serif;
+  font-size: calc(35 * var(--pu));
+  font-weight: 700;
+  color: #1f140c;
+  letter-spacing: 0.16em;
+  line-height: 1.16;
+}
+
+.bd-subtitle {
+  font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+  font-size: calc(17.5 * var(--pu));
+  font-weight: 600;
+  color: #543519;
+  margin-top: calc(5 * var(--pu));
+  letter-spacing: 0.04em;
+}
+
+.bd-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(14 * var(--pu));
+}
+
+.bd-pillar-card {
+  background: rgba(154, 112, 62, 0.05);
+  border: 1.2px solid rgba(132, 86, 44, 0.44);
+  border-radius: 5px;
+  padding: calc(8 * var(--pu)) calc(6 * var(--pu)) calc(9 * var(--pu));
+  text-align: center;
+}
+
+.bd-pillar-card.is-day {
+  background: rgba(143, 35, 24, 0.08);
+  border: 1.6px solid rgba(148, 42, 30, 0.72);
+}
+
+.bd-pillar-label {
+  font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+  font-size: calc(19 * var(--pu));
+  font-weight: 700;
+  color: #5c3a1a;
+  line-height: 1.22;
+}
+
+.bd-pillar-card.is-day .bd-pillar-label {
+  color: #8f2318;
+}
+
+.bd-pillar-gz {
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", serif;
+  font-size: calc(32 * var(--pu));
+  font-weight: 700;
+  color: #1f140c;
+  line-height: 1.2;
+  margin-top: calc(3 * var(--pu));
+  letter-spacing: 0.1em;
+}
+
+.bd-pillar-card.is-day .bd-pillar-gz {
+  color: #7d1c14;
+}
+
+.bd-section {
+  position: relative;
+  background: rgba(154, 112, 62, 0.04);
+  border: 1.2px solid rgba(132, 86, 44, 0.40);
+  border-radius: 5px;
+  padding: calc(13 * var(--pu)) calc(20 * var(--pu));
+}
+
+.bd-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: calc(14 * var(--pu));
+  margin-bottom: calc(8 * var(--pu));
+}
+
+.bd-sec-head.has-seal {
+  padding-right: calc(116 * var(--pu));
+}
+
+.bd-sec-title {
+  font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+  font-size: calc(20.5 * var(--pu));
+  font-weight: 700;
+  color: #1c120a;
+  padding-left: calc(12 * var(--pu));
+  border-left: 3.5px solid var(--sec-accent, #8f2318);
+  line-height: 1.25;
+}
+
+.bd-color-tag {
+  font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+  font-size: calc(17.5 * var(--pu));
+  font-weight: 700;
+  color: #8e241b;
+  padding: calc(2 * var(--pu)) calc(10 * var(--pu));
+  border: 1px solid rgba(142, 36, 27, 0.48);
+  border-radius: 4px;
+  background: rgba(142, 36, 27, 0.06);
+  white-space: nowrap;
+}
+
+.bd-sec-body {
+  font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+  font-size: calc(19 * var(--pu));
+  font-weight: 500;
+  color: #21150c;
+  line-height: 1.56;
+  margin: 0;
+}
+
+.bd-sec-body.has-seal {
+  padding-right: calc(124 * var(--pu));
+}
+
+.bd-elements-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(12 * var(--pu));
+  margin-bottom: calc(9 * var(--pu));
+}
+
+.bd-el-pill {
+  font-family: "STKaiti", "KaiTi", "Kaiti SC", serif;
+  font-size: calc(23 * var(--pu));
+  font-weight: 700;
+  text-align: center;
+  padding: calc(4 * var(--pu)) 0;
+  border-radius: 4px;
+  background: rgba(154, 112, 62, 0.05);
+  border: 1.4px solid var(--el-col);
+  color: var(--el-col);
+  line-height: 1.25;
+}
+
+.bd-el-pill.is-zero {
+  background: rgba(110, 92, 68, 0.07);
+  opacity: 0.78;
+}
+
+.bd-seal-img {
+  position: absolute;
+  right: calc(-12 * var(--pu));
+  bottom: calc(-16 * var(--pu));
+  width: calc(106 * var(--pu));
+  height: calc(106 * var(--pu));
+  transform: rotate(-3.2deg);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.bazi-error {
+  position: fixed;
+  pointer-events: none;
+  min-width: 290px;
+  padding: 18px 34px 20px;
+  border-radius: 8px;
+  background: rgba(46, 17, 14, 0.92);
+  border: 2px solid #b52e22;
+  text-align: center;
+  transform: translate(-50%, -50%) scale(var(--ui-scale));
+  transform-origin: center center;
+  box-shadow: inset 0 0 0 5px rgba(181, 46, 34, 0.16), 0 18px 44px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(8px);
+  z-index: 32;
+}
+
+.bazi-error-title {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: #e4a85f;
+  letter-spacing: 0.2em;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(181, 46, 34, 0.45);
+}
+
+.bazi-error-msg {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  color: #faebd0;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.bazi-action-bar {
+  position: fixed;
+  bottom: calc(74px * var(--ui-scale));
+  transform: scale(var(--ui-scale));
+  transform-origin: bottom left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: auto;
+  z-index: 28;
+}
+
+.bazi-action-bar .action-btn {
+  padding: 0 20px;
+  font-size: 18.5px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}

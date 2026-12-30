@@ -14,7 +14,7 @@ DIST_DIR = ROOT / "dist"
 RELEASES_DIR = ROOT / "releases"
 
 ACTIVE_AUDIO_IDS = {"01", "07", "10", "12", "17", "19"}
-REQUIRED_MODELS = ("qiantong.glb", "stick.glb", "table_env.glb", "jiaobei.glb")
+REQUIRED_MODELS = ("qiantong.glb", "stick.glb", "table_env.glb", "jiaobei.glb", "bagua_weight.glb")
 
 
 def strip_dev_audio_picker_link(html: str) -> str:

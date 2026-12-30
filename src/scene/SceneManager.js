@@ -13,6 +13,7 @@ import { StickTextureFactory } from './StickTextureAtlas.js';
 import { SmokeEffect } from './SmokeEffect.js';
 import { StudyDisplays } from './StudyDisplays.js';
 import { IncenseRitual } from './IncenseRitual.js';
+import { BaZiLetter } from './BaZiLetter.js';
 
 function createFallbackEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -109,6 +110,8 @@ export class SceneManager {
 
     this.studyDisplays = new StudyDisplays(THREE);
     this.incenseRitual = new IncenseRitual(THREE, this, this.smoke);
+    this.baZiLetter = new BaZiLetter(THREE, this.renderer);
+    this.scene.add(this.baZiLetter.group);
 
     this._setupLights();
     this.applyLightingMode(this.config.lightingMode);
@@ -131,6 +134,9 @@ export class SceneManager {
     if (preset === 'pick') {
       return new THREE.Vector3(sx * 0.85, this.pickLookY + this.pickDistY, this.pickLookZ + this.pickDistZ);
     }
+    if (preset === 'bazi') {
+      return this.baZiLetter.getCameraFraming().pos;
+    }
     if (preset === 'inspect') {
       return this.inspectPos.clone();
     }
@@ -141,6 +147,9 @@ export class SceneManager {
     const sx = this._getSafeShiftX();
     if (preset === 'pick') {
       return new THREE.Vector3(sx * 0.85, this.pickLookY, this.pickLookZ);
+    }
+    if (preset === 'bazi') {
+      return this.baZiLetter.getCameraFraming().target;
     }
     if (preset === 'inspect') {
       return this.inspectTarget.clone();
@@ -309,11 +318,12 @@ export class SceneManager {
         this.loader.load(url, resolve, undefined, reject);
       });
 
-    const [envGltf, qtGltf, stickGltf, jbGltf] = await Promise.all([
+    const [envGltf, qtGltf, stickGltf, jbGltf, weightGltf] = await Promise.all([
       loadGLB('./models/table_env.glb'),
       loadGLB('./models/qiantong.glb'),
       loadGLB('./models/stick.glb'),
       loadGLB('./models/jiaobei.glb'),
+      loadGLB('./models/bagua_weight.glb').catch(() => null),
       this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.jpg'),
       this._loadStudioHDRI()
     ]);
@@ -360,6 +370,18 @@ export class SceneManager {
       }
     });
     this.jiaobeiProtoScene = jbGltf.scene;
+
+    if (weightGltf && weightGltf.scene) {
+      weightGltf.scene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => this._boostMaterialTextures(m));
+        }
+      });
+      this.baZiLetter.setWeightModel(weightGltf.scene);
+    }
 
     return { stickPartCount: parts.length };
   }
@@ -701,6 +723,10 @@ export class SceneManager {
     return raycaster.ray.intersectsBox(new THREE.Box3(min, max));
   }
 
+  isPointerOverBaZiLetter(raycaster) {
+    return this.baZiLetter.isPointerOver(raycaster);
+  }
+
   setCameraPreset(preset, focusPos = null) {
     this.camPreset = preset;
     if (preset === 'inspect' && focusPos) {
@@ -728,6 +754,7 @@ export class SceneManager {
     this.camera.lookAt(this.curCamTarget);
 
     this.incenseRitual.update(dt);
+    this.baZiLetter.update(dt, this.camPreset === 'bazi');
     this.studyDisplays.update(dt);
     this.smoke.update(dt);
   }
@@ -739,6 +766,7 @@ export class SceneManager {
 
   dispose() {
     if (this._ro) this._ro.disconnect();
+    this.baZiLetter.dispose();
     this.studyDisplays.dispose();
     this.stickTextures.dispose();
     if (this.envMap) this.envMap.dispose();

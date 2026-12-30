@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createWallpaperBridge } from './wallpaper/weBridge.js';
 import { JIAZI_STICKS } from './data/jiazi60.js';
 import { getGanzhiPillars } from './data/ganzhiClock.js';
+import { validateBirthInput, analyzeBaZi } from './data/baziEngine.js';
 import { synthesizeReading } from './data/fortuneEngine.js';
 import { SceneManager } from './scene/SceneManager.js';
 import { FortunePhysics } from './physics/FortunePhysics.js';
@@ -41,9 +42,17 @@ async function bootstrap() {
   const physics = new FortunePhysics(sceneManager, sound, JIAZI_STICKS, bridge.config);
 
   const applyCameraView = (preset) => {
-    activeCameraView = preset === 'pick' ? 'pick' : 'idle';
+    activeCameraView = preset === 'pick' ? 'pick' : (preset === 'bazi' ? 'bazi' : 'idle');
     sceneManager.setCameraPreset(activeCameraView);
     ui.setCameraViewUI(activeCameraView);
+    if (activeCameraView === 'bazi') {
+      ui.hideStickTooltip();
+      ui.hideJiaobeiToast();
+    } else {
+      sceneManager.baZiLetter.setHovered(false);
+      sceneManager.baZiLetter.setFlipped(false);
+      ui.clearBaZiError();
+    }
   };
 
   const openOracleScroll = () => {
@@ -83,9 +92,73 @@ async function bootstrap() {
       }
       markActive();
     },
-    onToggleCameraView() {
+    onCycleCameraView() {
+      sound.ensureContext();
       inspectingStickId = null;
-      applyCameraView(activeCameraView === 'pick' ? 'idle' : 'pick');
+      const order = ['idle', 'pick', 'bazi'];
+      const next = order[(order.indexOf(activeCameraView) + 1) % order.length];
+      if (next === 'bazi') {
+        sound.playPaperFlip();
+      } else {
+        sound.playPick(0.25, 0.30);
+      }
+      applyCameraView(next);
+      markActive();
+    },
+    onSelectCameraView(view) {
+      sound.ensureContext();
+      inspectingStickId = null;
+      if (view === 'bazi') {
+        sound.playPaperFlip();
+      } else {
+        sound.playPick(0.25, 0.30);
+      }
+      applyCameraView(view);
+      markActive();
+    },
+    onBaZiInputTick() {
+      sound.ensureContext();
+      sound.playPick(0.22, 0.25);
+      markActive();
+    },
+    onSubmitBaZi(input) {
+      sound.ensureContext();
+      const check = validateBirthInput(input);
+      if (!check.valid) {
+        ui.showBaZiError(check.error);
+        sound.playPick(0.18, 0.32);
+        return;
+      }
+      ui.clearBaZiError();
+      const analysis = analyzeBaZi({
+        ...check.normalized,
+        gender: input.gender
+      });
+      sceneManager.baZiLetter.startReading(analysis, check.normalized, sound);
+      ui.renderBaZiBackContent(analysis, sceneManager.baZiLetter.getSealDataUrl());
+      markActive();
+    },
+    onFastForwardBaZi() {
+      sound.ensureContext();
+      sceneManager.baZiLetter.fastForward();
+      markActive();
+    },
+    onResetBaZi() {
+      sound.ensureContext();
+      sound.playPaperFlip();
+      sceneManager.baZiLetter.reset();
+      markActive();
+    },
+    onToggleBaZiFlip() {
+      sound.ensureContext();
+      const res = sceneManager.baZiLetter.toggleFlip(sound);
+      if (!res.ok && res.reason === 'empty') {
+        sound.playPick(0.2, 0.35);
+        ui.showBaZiNotice('请缘主先填写生辰八字');
+        ui.focusBaZiYear();
+      } else {
+        ui.clearBaZiError();
+      }
       markActive();
     },
     onRedraw() {
@@ -242,7 +315,9 @@ async function bootstrap() {
   let downPtrY = 0;
   let lastPtrTime = performance.now();
   let pointerDownOnStick = null;
+  let pointerDownOnBaZi = false;
   let lastHoveredStickId = null;
+  let lastHoveredBaZi = false;
   let dragMovedDist = 0;
 
   function updateNdc(e) {
@@ -270,6 +345,11 @@ async function bootstrap() {
   function hitTestTube() {
     raycaster.setFromCamera(pointerNdc, sceneManager.camera);
     return sceneManager.isPointerOverTube(raycaster);
+  }
+
+  function hitTestBaZi() {
+    raycaster.setFromCamera(pointerNdc, sceneManager.camera);
+    return sceneManager.isPointerOverBaZiLetter(raycaster);
   }
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -302,9 +382,22 @@ async function bootstrap() {
 
     if (e.button !== 0) return;
 
+    if (activeCameraView === 'bazi') {
+      const baziState = sceneManager.baZiLetter.getState();
+      if (baziState === 'converting' || baziState === 'writing') {
+        sceneManager.baZiLetter.fastForward();
+      }
+      return;
+    }
+
     const hitStickId = hitTestLandedStick();
     if (hitStickId) {
       pointerDownOnStick = hitStickId;
+      return;
+    }
+
+    if (hitTestBaZi()) {
+      pointerDownOnBaZi = true;
       return;
     }
 
@@ -347,6 +440,14 @@ async function bootstrap() {
     if (isLocked) {
       canvas.style.cursor = 'default';
       ui.hideStickTooltip();
+      sceneManager.baZiLetter.setHovered(false);
+      return;
+    }
+
+    if (activeCameraView === 'bazi') {
+      sceneManager.baZiLetter.setHovered(false);
+      ui.hideStickTooltip();
+      canvas.style.cursor = 'default';
       return;
     }
 
@@ -357,10 +458,20 @@ async function bootstrap() {
     lastHoveredStickId = sid;
     physics.setHoveredStick(sid);
     if (sid) {
+      sceneManager.baZiLetter.setHovered(false);
+      lastHoveredBaZi = false;
       const data = JIAZI_STICKS.find((d) => d.id === sid);
       ui.showStickTooltip(data, e.clientX, e.clientY);
       canvas.style.cursor = lastState.needsManualPick ? 'pointer' : 'default';
+    } else if (hitTestBaZi()) {
+      if (!lastHoveredBaZi) sound.playPick(0.35, 0.24);
+      lastHoveredBaZi = true;
+      sceneManager.baZiLetter.setHovered(true);
+      ui.showBaZiTooltip(e.clientX, e.clientY);
+      canvas.style.cursor = 'pointer';
     } else {
+      lastHoveredBaZi = false;
+      sceneManager.baZiLetter.setHovered(false);
       ui.hideStickTooltip();
       canvas.style.cursor = hitTestTube() ? 'grab' : 'default';
     }
@@ -378,6 +489,12 @@ async function bootstrap() {
       physics.toggleSelectStick(pointerDownOnStick);
     }
     pointerDownOnStick = null;
+
+    if (pointerDownOnBaZi && clickDist < 12 && hitTestBaZi()) {
+      sound.playPaperFlip();
+      applyCameraView('bazi');
+    }
+    pointerDownOnBaZi = false;
 
     if (physics.dragging) {
       physics.endDrag();
@@ -418,6 +535,17 @@ async function bootstrap() {
     physics.step(dt);
     sceneManager.update(dt);
     sceneManager.render();
+
+    if (activeCameraView === 'bazi') {
+      const framing = sceneManager.baZiLetter.getCameraFraming();
+      const settled = sceneManager.curCamPos.distanceTo(framing.pos) < 0.032;
+      ui.syncBaZiOverlay(
+        sceneManager.baZiLetter.getOverlayLayout(sceneManager.camera, canvas),
+        settled && !ui.isScrollOpen()
+      );
+    } else {
+      ui.syncBaZiOverlay(null, false);
+    }
   }
 
   requestAnimationFrame(animate);

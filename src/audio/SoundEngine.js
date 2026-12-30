@@ -422,4 +422,42 @@ export class SoundEngine {
   playJiaobei() {
     this.playDrop(0.95, 0.2);
   }
+
+  /** Soft antique paper flip when opening the BaZi letter. */
+  playPaperFlip() {
+    this.playGroup('scroll', { gain: 0.72, minIntervalMs: 120, pan: 0.28, rateJitter: 0.04, fadeOut: 0.06 });
+  }
+
+  /** Subtle dry brush tick during digit-to-Chinese morph & char-by-char inscription. */
+  playBrushTick() {
+    this.playGroup('pick', { gain: 0.14, minIntervalMs: 65, pan: 0.22, rateJitter: 0.14, maxDur: 0.14 });
+  }
+
+  /** Authentic carved seal stamp thud + gentle bronze chime resonance. */
+  playSealStamp() {
+    const thud = this._pickEntry('drop');
+    if (thud) {
+      this._playVoice(thud, {
+        gain: 0.62,
+        pan: 0.15,
+        rate: 0.72,
+        dur: 0.28,
+        fadeIn: 0.004,
+        fadeOut: 0.08,
+        highpassHz: 110
+      });
+    }
+    const bell = this._pickEntry('chime');
+    if (bell) {
+      this._playVoice(bell, {
+        gain: 0.36,
+        pan: 0.18,
+        rate: 1.0,
+        dur: 1.75,
+        delay: 0.05,
+        fadeIn: 0.03,
+        fadeOut: 0.65
+      });
+    }
+  }
 }

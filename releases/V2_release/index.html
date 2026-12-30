@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>抽签算命</title>
-  <script type="module" crossorigin src="./assets/index-CKkzq87_.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-6xkFzIiN.css">
+  <script type="module" crossorigin src="./assets/index-B55SsnLA.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CB_ASVMQ.css">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -101,12 +101,12 @@
       </svg>
       <span id="jiaobei-toggle-label">掷筊：关</span>
     </button>
-    <button id="btn-view-toggle" class="action-btn btn-secondary btn-view-toggle" title="切换 10° 摇签视角 / 60° 俯视看签视角">
+    <button id="btn-view-toggle" class="action-btn btn-secondary btn-view-toggle" title="点击顺序切换视角：摇签 → 看签 → 生辰八字">
       <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
         <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
         <circle cx="12" cy="12" r="2.8" />
       </svg>
-      <span id="view-toggle-label">俯视看签</span>
+      <span id="view-toggle-label">视角：摇签</span>
     </button>
     <button id="btn-redraw" class="action-btn btn-secondary">
       <span class="btn-ornament"></span>重抽
@@ -163,6 +163,34 @@
     </div>
     <div id="history-list" class="history-list"></div>
   </aside>
+
+  <!-- Interactive transparent overlay aligned over the 3D aged BaZi letter paper -->
+  <div id="bazi-overlay" class="bazi-overlay hidden" aria-label="生辰八字信笺填写">
+    <div id="bazi-lore-tip" class="bazi-lore-tip">
+      <div class="bazi-tip-title">✦ 命理小贴士</div>
+      <p class="bazi-tip-body">古代命理取《易经》「乾为天、坤为地」分阴阳，批注时会自动将「男 / 女」转译为<strong>「乾造 / 坤造」</strong>。</p>
+      <p class="bazi-tip-sub">填妥批注后，点左下<strong>「解读生辰」</strong>可翻转信笺看白话详解。</p>
+    </div>
+    <form id="bazi-form" class="bazi-form" autocomplete="off" novalidate>
+      <input id="bazi-year" class="bazi-input bazi-input-year" type="text" inputmode="numeric" maxlength="4" placeholder="1996" aria-label="出生年份（公历）" />
+      <input id="bazi-month" class="bazi-input" type="text" inputmode="numeric" maxlength="2" placeholder="8" aria-label="出生月份" />
+      <input id="bazi-day" class="bazi-input" type="text" inputmode="numeric" maxlength="2" placeholder="15" aria-label="出生日期" />
+      <input id="bazi-hour" class="bazi-input" type="text" inputmode="numeric" maxlength="2" placeholder="14" aria-label="出生小时（0至23，可留空）" />
+      <button id="bazi-gender-btn" type="button" class="bazi-gender-btn" title="点击切换男 / 女（批注时自动转译为乾造 / 坤造）">男</button>
+      <button id="bazi-submit-btn" type="submit" class="bazi-submit-btn" title="确认并逐字批注生辰八字"><span>确</span><span>认</span><span>批</span><span>注</span></button>
+    </form>
+    <div id="bazi-back-dom" class="bazi-back-dom hidden" aria-label="生辰八字白话详解"></div>
+    <div id="bazi-error" class="bazi-error hidden" role="alert">
+      <div class="bazi-error-title">✦ 案前提示</div>
+      <div id="bazi-error-msg" class="bazi-error-msg"></div>
+    </div>
+    <div id="bazi-action-bar" class="bazi-action-bar">
+      <button id="btn-bazi-skip" type="button" class="action-btn btn-secondary hidden">跳过书写</button>
+      <button id="btn-bazi-reset" type="button" class="action-btn btn-secondary">重填生辰</button>
+      <button id="btn-bazi-back" type="button" class="action-btn btn-secondary">返回摇签</button>
+      <button id="btn-bazi-flip" type="button" class="action-btn btn-primary">解读生辰</button>
+    </div>
+  </div>
 
   <!-- Subtle initial loading fade -->
   <div id="loading-screen" class="loading-screen">

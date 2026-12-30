@@ -43,6 +43,23 @@ export class UIController {
       jiaobeiToggleLabel: document.getElementById('jiaobei-toggle-label'),
       btnViewToggle: document.getElementById('btn-view-toggle'),
       viewToggleLabel: document.getElementById('view-toggle-label'),
+      baziOverlay: document.getElementById('bazi-overlay'),
+      baziForm: document.getElementById('bazi-form'),
+      baziYear: document.getElementById('bazi-year'),
+      baziMonth: document.getElementById('bazi-month'),
+      baziDay: document.getElementById('bazi-day'),
+      baziHour: document.getElementById('bazi-hour'),
+      baziGenderBtn: document.getElementById('bazi-gender-btn'),
+      baziSubmitBtn: document.getElementById('bazi-submit-btn'),
+      baziBackDom: document.getElementById('bazi-back-dom'),
+      baziError: document.getElementById('bazi-error'),
+      baziErrorMsg: document.getElementById('bazi-error-msg'),
+      baziLoreTip: document.getElementById('bazi-lore-tip'),
+      baziActionBar: document.getElementById('bazi-action-bar'),
+      btnBaziSkip: document.getElementById('btn-bazi-skip'),
+      btnBaziReset: document.getElementById('btn-bazi-reset'),
+      btnBaziBack: document.getElementById('btn-bazi-back'),
+      btnBaziFlip: document.getElementById('btn-bazi-flip'),
       btnRedraw: document.getElementById('btn-redraw'),
       btnConfirm: document.getElementById('btn-confirm'),
       confirmLabel: document.getElementById('confirm-label'),
@@ -76,7 +93,53 @@ export class UIController {
 
   _bindEvents() {
     this.el.btnJiaobeiToggle.addEventListener('click', () => this.cb.onToggleJiaobei());
-    this.el.btnViewToggle.addEventListener('click', () => this.cb.onToggleCameraView());
+    this.el.btnViewToggle.addEventListener('click', () => {
+      if (this.cb.onCycleCameraView) this.cb.onCycleCameraView();
+    });
+
+    this.baziGender = 'qian';
+    if (this.el.baziGenderBtn) {
+      this.el.baziGenderBtn.addEventListener('click', () => {
+        this.baziGender = this.baziGender === 'qian' ? 'kun' : 'qian';
+        this.el.baziGenderBtn.textContent = this.baziGender === 'kun' ? '女' : '男';
+        if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+      });
+    }
+    if (this.el.baziForm) {
+      this.el.baziForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (this.cb.onSubmitBaZi) {
+          this.cb.onSubmitBaZi({
+            year: this.el.baziYear.value,
+            month: this.el.baziMonth.value,
+            day: this.el.baziDay.value,
+            hour: this.el.baziHour.value,
+            gender: this.baziGender
+          });
+        }
+      });
+    }
+    if (this.el.btnBaziSkip) {
+      this.el.btnBaziSkip.addEventListener('click', () => {
+        if (this.cb.onFastForwardBaZi) this.cb.onFastForwardBaZi();
+      });
+    }
+    if (this.el.btnBaziReset) {
+      this.el.btnBaziReset.addEventListener('click', () => {
+        this.clearBaZiError();
+        if (this.cb.onResetBaZi) this.cb.onResetBaZi();
+      });
+    }
+    if (this.el.btnBaziBack) {
+      this.el.btnBaziBack.addEventListener('click', () => {
+        if (this.cb.onSelectCameraView) this.cb.onSelectCameraView('idle');
+      });
+    }
+    if (this.el.btnBaziFlip) {
+      this.el.btnBaziFlip.addEventListener('click', () => {
+        if (this.cb.onToggleBaZiFlip) this.cb.onToggleBaZiFlip();
+      });
+    }
     this.el.btnRedraw.addEventListener('click', () => this.cb.onRedraw());
     this.el.btnConfirm.addEventListener('click', () => this.cb.onConfirm());
     this.el.btnMute.addEventListener('click', () => this.cb.onToggleMute());
@@ -242,16 +305,205 @@ export class UIController {
   }
 
   setCameraViewUI(preset) {
-    if (preset === 'pick') {
-      this.el.viewToggleLabel.textContent = '回摇签视角';
-      this.el.btnViewToggle.title = '切回 10° 摇签视角继续摇签';
+    const view = preset === 'pick' ? 'pick' : (preset === 'bazi' ? 'bazi' : 'idle');
+    document.body.classList.toggle('bazi-active', view === 'bazi');
+    if (view === 'pick') {
+      this.el.viewToggleLabel.textContent = '视角：看签';
+      this.el.btnViewToggle.title = '点击切换至「生辰八字」视角';
+      this.el.btnViewToggle.classList.add('is-pick-view');
+    } else if (view === 'bazi') {
+      this.el.viewToggleLabel.textContent = '视角：八字';
+      this.el.btnViewToggle.title = '点击切换回「摇签视角」';
       this.el.btnViewToggle.classList.add('is-pick-view');
     } else {
-      this.el.viewToggleLabel.textContent = '俯视看签';
-      this.el.btnViewToggle.title = '切换至 60° 俯视看签视角';
+      this.el.viewToggleLabel.textContent = '视角：摇签';
+      this.el.btnViewToggle.title = '点击切换至「俯视看签」视角';
       this.el.btnViewToggle.classList.remove('is-pick-view');
     }
+    if (view !== 'bazi' && this.el.baziOverlay) {
+      this.el.baziOverlay.classList.add('hidden');
+    }
     requestAnimationFrame(() => this.syncJiaobeiWidth());
+  }
+
+  showBaZiTooltip(x, y) {
+    this.el.ttLabel.textContent = '案头问命笺';
+    this.el.ttSymbol.textContent = '八';
+    this.el.ttGanzhi.textContent = '生辰八字';
+    this.el.ttHex.textContent = '四柱批注 · 钤印启运';
+    this.el.ttEl.textContent = '轻点展笺填入生辰';
+    this.el.tooltip.style.left = `${x}px`;
+    this.el.tooltip.style.top = `${y}px`;
+    this.el.tooltip.classList.remove('hidden');
+  }
+
+  showBaZiError(msg, autoHideMs = 3400) {
+    if (!this.el.baziError) return;
+    if (this.el.baziErrorMsg) {
+      this.el.baziErrorMsg.textContent = msg;
+    } else {
+      this.el.baziError.textContent = msg;
+    }
+    this.el.baziError.classList.remove('hidden');
+    if (this._baziNoticeTimer) clearTimeout(this._baziNoticeTimer);
+    if (autoHideMs > 0) {
+      this._baziNoticeTimer = setTimeout(() => {
+        this.clearBaZiError();
+      }, autoHideMs);
+    }
+  }
+
+  showBaZiNotice(msg, ms = 3200) {
+    this.showBaZiError(msg, ms);
+  }
+
+  focusBaZiYear() {
+    if (this.el.baziYear) this.el.baziYear.focus();
+  }
+
+  clearBaZiError() {
+    if (this._baziNoticeTimer) {
+      clearTimeout(this._baziNoticeTimer);
+      this._baziNoticeTimer = null;
+    }
+    if (!this.el.baziError) return;
+    if (this.el.baziErrorMsg) {
+      this.el.baziErrorMsg.textContent = '';
+    }
+    this.el.baziError.classList.add('hidden');
+  }
+
+  renderBaZiBackContent(analysis, sealDataUrl) {
+    if (!this.el.baziBackDom || !analysis || !analysis.modernReading) return;
+    const mr = analysis.modernReading;
+    const els = [
+      { name: '金', col: '#6d5c3e' },
+      { name: '木', col: '#355c3a' },
+      { name: '水', col: '#244b6d' },
+      { name: '火', col: '#94281a' },
+      { name: '土', col: '#704c24' }
+    ];
+    this.el.baziBackDom.innerHTML = `
+      <div class="bd-header">
+        <div class="bd-title">生辰八字 · 白话详解</div>
+        <div class="bd-subtitle">${mr.subtitle}</div>
+      </div>
+      <div class="bd-pillars">
+        ${mr.pillarsBadge.map((p) => `
+          <div class="bd-pillar-card${p.highlight ? ' is-day' : ''}">
+            <div class="bd-pillar-label">${p.label}</div>
+            <div class="bd-pillar-gz">${p.gz}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="bd-section" style="--sec-accent: #8f2318;">
+        <div class="bd-sec-head"><div class="bd-sec-title">一、本命性格（${mr.personalityTitle}）</div></div>
+        <p class="bd-sec-body">${mr.personalityDesc}</p>
+      </div>
+      <div class="bd-section" style="--sec-accent: #a16a20;">
+        <div class="bd-sec-head"><div class="bd-sec-title">二、五行分布与强弱</div></div>
+        <div class="bd-elements-row">
+          ${els.map((e) => {
+            const v = analysis.counts[e.name] ?? 0;
+            return `<div class="bd-el-pill${v === 0 ? ' is-zero' : ''}" style="--el-col: ${e.col};">${e.name} ${v}</div>`;
+          }).join('')}
+        </div>
+        <p class="bd-sec-body">${mr.elementsDesc}</p>
+      </div>
+      <div class="bd-section" style="--sec-accent: #485c3f;">
+        <div class="bd-sec-head"><div class="bd-sec-title">三、出生时节与运势节奏</div></div>
+        <p class="bd-sec-body">${mr.seasonDesc}</p>
+      </div>
+      <div class="bd-section" style="--sec-accent: #8f2318;">
+        <div class="bd-sec-head has-seal">
+          <div class="bd-sec-title">四、开运建议 · ${mr.adviceLabel}</div>
+          <div class="bd-color-tag">${mr.adviceColor}</div>
+        </div>
+        <p class="bd-sec-body has-seal">${mr.adviceTips}</p>
+        ${sealDataUrl ? `<img class="bd-seal-img" src="${sealDataUrl}" alt="知命顺遂" />` : ''}
+      </div>
+    `;
+  }
+
+  syncBaZiOverlay(layout, isVisible) {
+    if (!this.el.baziOverlay) return;
+    if (!isVisible || !layout) {
+      this.el.baziOverlay.classList.add('hidden');
+      return;
+    }
+    this.el.baziOverlay.classList.remove('hidden');
+
+    const uiScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    const place = (el, rect) => {
+      if (!el || !rect) return;
+      el.style.left = `${rect.x.toFixed(1)}px`;
+      el.style.top = `${rect.y.toFixed(1)}px`;
+      el.style.width = `${rect.w.toFixed(1)}px`;
+      el.style.height = `${rect.h.toFixed(1)}px`;
+    };
+
+    const showForm = layout.state === 'prompt' && !layout.flipped && (layout.flipT || 0) < 0.05;
+    if (this.el.baziForm) {
+      this.el.baziForm.classList.toggle('hidden', !showForm);
+    }
+    if (showForm) {
+      place(this.el.baziYear, layout.year);
+      place(this.el.baziMonth, layout.month);
+      place(this.el.baziDay, layout.day);
+      place(this.el.baziHour, layout.hour);
+      place(this.el.baziGenderBtn, layout.gender);
+      place(this.el.baziSubmitBtn, layout.submit);
+    }
+
+    if (this.el.baziError && layout.paper) {
+      this.el.baziError.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
+      this.el.baziError.style.top = `${(layout.paper.y + layout.paper.h * 0.5).toFixed(1)}px`;
+    }
+
+    // Square-ish antique lore card anchored cleanly to the RIGHT of the letter paper when space permits;
+    // on narrow split windows it docks cleanly above the paper so it NEVER covers vertical calligraphy.
+    if (this.el.baziLoreTip && layout.paper) {
+      const tipW = 268 * uiScale;
+      const rightEdge = layout.paper.x + layout.paper.w;
+      const roomRight = window.innerWidth - rightEdge;
+      const fitsRight = roomRight >= tipW + 24 * uiScale;
+      this.el.baziLoreTip.classList.toggle('is-compact-top', !fitsRight);
+      if (fitsRight) {
+        const tipX = rightEdge + 22 * uiScale;
+        const tipY = Math.max(96 * uiScale, layout.paper.y + 18 * uiScale);
+        this.el.baziLoreTip.style.left = `${tipX.toFixed(1)}px`;
+        this.el.baziLoreTip.style.top = `${tipY.toFixed(1)}px`;
+      } else {
+        this.el.baziLoreTip.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
+        this.el.baziLoreTip.style.top = `${Math.max(12, layout.paper.y * 0.14).toFixed(1)}px`;
+      }
+    }
+
+    // Unified bottom-left action bar matching bottom-right #action-bar scale & baseline
+    if (this.el.baziActionBar && layout.paper) {
+      const barLeft = Math.max(20, Math.min(layout.paper.x, window.innerWidth * 0.25));
+      this.el.baziActionBar.style.left = `${barLeft.toFixed(1)}px`;
+    }
+    if (this.el.btnBaziSkip) {
+      const showSkip = layout.state === 'converting' || layout.state === 'writing';
+      this.el.btnBaziSkip.classList.toggle('hidden', !showSkip);
+    }
+    if (this.el.btnBaziFlip) {
+      this.el.btnBaziFlip.textContent = layout.flipped ? '翻回古笺' : '解读生辰';
+    }
+
+    if (this.el.baziBackDom) {
+      const showBackDom = Boolean(layout.flipped && (layout.flipT || 0) >= 0.74 && layout.paper);
+      this.el.baziBackDom.classList.toggle('hidden', !showBackDom);
+      this.el.baziBackDom.classList.toggle('is-visible', Boolean(showBackDom && (layout.flipT || 0) >= 0.78));
+      if (showBackDom) {
+        this.el.baziBackDom.style.left = `${layout.paper.x.toFixed(1)}px`;
+        this.el.baziBackDom.style.top = `${layout.paper.y.toFixed(1)}px`;
+        this.el.baziBackDom.style.width = `${layout.paper.w.toFixed(1)}px`;
+        this.el.baziBackDom.style.height = `${layout.paper.h.toFixed(1)}px`;
+        this.el.baziBackDom.style.setProperty('--pu', `${(layout.paper.w / 1000).toFixed(4)}px`);
+      }
+    }
   }
 
   setJiaobeiUI(enabled) {
