@@ -433,6 +433,10 @@ export class UIController {
     }
     this.el.baziOverlay.classList.remove('hidden');
 
+    if (layout.paper) {
+      this.el.baziOverlay.style.setProperty('--pu', `${(layout.paper.w / 1000).toFixed(4)}px`);
+    }
+
     const uiScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
     const place = (el, rect) => {
       if (!el || !rect) return;
