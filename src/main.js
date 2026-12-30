@@ -121,6 +121,14 @@ async function bootstrap() {
       sound.playPick(0.22, 0.25);
       markActive();
     },
+    onViewportSettled() {
+      sceneManager.resize();
+      ui.updateViewportScale();
+      if (activeCameraView === 'bazi') {
+        sceneManager.setCameraPreset('bazi');
+      }
+      markActive();
+    },
     onSubmitBaZi(input) {
       sound.ensureContext();
       const check = validateBirthInput(input);
@@ -386,6 +394,12 @@ async function bootstrap() {
     if (e.button !== 0) return;
 
     if (activeCameraView === 'bazi') {
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.classList && activeEl.classList.contains('bazi-input')) {
+        ui.blurBaZiInputs();
+        ui.resetViewportAfterInput();
+        return;
+      }
       const baziState = sceneManager.baZiLetter.getState();
       if (baziState === 'converting' || baziState === 'writing') {
         sceneManager.baZiLetter.fastForward();
@@ -519,6 +533,19 @@ async function bootstrap() {
     ui.updateViewportScale();
     markActive();
   });
+
+  if (window.visualViewport) {
+    const syncVisualViewport = () => {
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.classList && activeEl.classList.contains('bazi-input')) return;
+      window.scrollTo(0, 0);
+      sceneManager.resize();
+      ui.updateViewportScale();
+      markActive();
+    };
+    window.visualViewport.addEventListener('resize', syncVisualViewport);
+    window.visualViewport.addEventListener('scroll', syncVisualViewport);
+  }
 
   // Main render loop honoring Wallpaper Engine FPS limit, pause state, and gentle idle power-save
   function animate(now) {

@@ -45,6 +45,10 @@ export class UIController {
       viewToggleLabel: document.getElementById('view-toggle-label'),
       baziOverlay: document.getElementById('bazi-overlay'),
       baziForm: document.getElementById('bazi-form'),
+      baziSlotYear: document.getElementById('bazi-slot-year'),
+      baziSlotMonth: document.getElementById('bazi-slot-month'),
+      baziSlotDay: document.getElementById('bazi-slot-day'),
+      baziSlotHour: document.getElementById('bazi-slot-hour'),
       baziYear: document.getElementById('bazi-year'),
       baziMonth: document.getElementById('bazi-month'),
       baziDay: document.getElementById('bazi-day'),
@@ -107,9 +111,43 @@ export class UIController {
         if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
       });
     }
+    const baziInputs = [this.el.baziYear, this.el.baziMonth, this.el.baziDay, this.el.baziHour].filter(Boolean);
+    baziInputs.forEach((inp, idx) => {
+      inp.addEventListener('input', () => {
+        this._syncBaZiSlotDisplay(inp);
+        if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const next = baziInputs[idx + 1];
+        if (next) {
+          next.focus();
+        } else {
+          inp.blur();
+          this.resetViewportAfterInput();
+        }
+      });
+      inp.addEventListener('blur', () => {
+        const scheduleReset = (delay) => {
+          setTimeout(() => {
+            const active = document.activeElement;
+            if (active && active.classList && active.classList.contains('bazi-input')) return;
+            this.resetViewportAfterInput();
+          }, delay);
+        };
+        scheduleReset(0);
+        scheduleReset(90);
+        scheduleReset(280);
+      });
+    });
+    this.syncAllBaZiSlots();
+
     if (this.el.baziForm) {
       this.el.baziForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        this.blurBaZiInputs();
+        this.resetViewportAfterInput();
         if (this.cb.onSubmitBaZi) {
           this.cb.onSubmitBaZi({
             year: this.el.baziYear.value,
@@ -363,6 +401,45 @@ export class UIController {
     if (this.el.baziYear) this.el.baziYear.focus();
   }
 
+  _syncBaZiSlotDisplay(inputEl) {
+    if (!inputEl) return;
+    const maxLen = inputEl.maxLength > 0 ? inputEl.maxLength : 4;
+    const clean = (inputEl.value || '').replace(/\D/g, '').slice(0, maxLen);
+    if (inputEl.value !== clean) {
+      inputEl.value = clean;
+    }
+    const slot = inputEl.closest('.bazi-slot');
+    const display = slot ? slot.querySelector('.bazi-slot-display') : null;
+    if (!display) return;
+    const isEmpty = clean.length === 0;
+    const text = isEmpty ? (inputEl.dataset.placeholder || '') : clean;
+    display.classList.toggle('is-placeholder', isEmpty);
+    display.innerHTML = text.split('').map((ch) => `<span>${ch}</span>`).join('');
+  }
+
+  syncAllBaZiSlots() {
+    [this.el.baziYear, this.el.baziMonth, this.el.baziDay, this.el.baziHour].forEach((inp) => {
+      if (inp) this._syncBaZiSlotDisplay(inp);
+    });
+  }
+
+  blurBaZiInputs() {
+    const active = document.activeElement;
+    if (active && active.classList && active.classList.contains('bazi-input')) {
+      active.blur();
+    }
+  }
+
+  resetViewportAfterInput() {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    document.documentElement.scrollLeft = 0;
+    document.body.scrollLeft = 0;
+    this.updateViewportScale();
+    if (this.cb.onViewportSettled) this.cb.onViewportSettled();
+  }
+
   dismissBaZiFlipGuide() {
     this.baziFlipGuideDismissed = true;
     if (this.el.baziFlipGuide) this.el.baziFlipGuide.classList.add('hidden');
@@ -371,6 +448,7 @@ export class UIController {
 
   resetBaZiFlipGuide() {
     this.baziFlipGuideDismissed = false;
+    this.syncAllBaZiSlots();
   }
 
   clearBaZiError() {
@@ -463,10 +541,10 @@ export class UIController {
       this.el.baziForm.classList.toggle('hidden', !showForm);
     }
     if (showForm) {
-      place(this.el.baziYear, layout.year);
-      place(this.el.baziMonth, layout.month);
-      place(this.el.baziDay, layout.day);
-      place(this.el.baziHour, layout.hour);
+      place(this.el.baziSlotYear, layout.year);
+      place(this.el.baziSlotMonth, layout.month);
+      place(this.el.baziSlotDay, layout.day);
+      place(this.el.baziSlotHour, layout.hour);
       place(this.el.baziGenderBtn, layout.gender);
       place(this.el.baziSubmitBtn, layout.submit);
     }
