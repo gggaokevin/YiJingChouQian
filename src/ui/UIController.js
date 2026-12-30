@@ -739,42 +739,43 @@ export class UIController {
       this.el.baziError.style.top = `${(layout.paper.y + layout.paper.h * 0.5).toFixed(1)}px`;
     }
 
-    // Square-ish antique lore card anchored cleanly to the RIGHT of the letter paper when space permits;
-    // when desktop mouse numpad is open, swap it into the exact right-column dock cleanly.
+    // Float antique wooden numpad cleanly over the center-left blank parchment area of the BaZi letter,
+    // clearing the top-left Bagua paperweight, top title, right-side inputs, and bottom buttons.
     const showNumpad = Boolean(this.baziNumpadOpen && showForm && layout.paper);
     if (this.el.baziNumpad) {
       this.el.baziNumpad.classList.toggle('hidden', !showNumpad);
       if (showNumpad) {
         const padW = 274 * uiScale;
         const padH = 350 * uiScale;
-        const rightEdge = layout.paper.x + layout.paper.w;
-        const roomRight = window.innerWidth - rightEdge;
-        const fitsRight = roomRight >= padW + 24 * uiScale;
-        const padX = fitsRight ? rightEdge + 22 * uiScale : Math.max(16, layout.paper.x + 18 * uiScale);
-        const maxPadY = Math.max(16, window.innerHeight - padH - 132 * uiScale);
-        const padY = Math.max(18, Math.min(maxPadY, layout.paper.y + 18 * uiScale));
+        const minPadX = layout.paper.x + layout.paper.w * 0.16;
+        const maxPadX = Math.max(minPadX, layout.paper.x + layout.paper.w * 0.62 - padW);
+        const targetPadX = layout.paper.x + layout.paper.w * 0.36 - padW * 0.5;
+        const padX = Math.max(minPadX, Math.min(maxPadX, targetPadX));
+        const minPadY = layout.paper.y + layout.paper.h * 0.17;
+        const maxPadY = Math.max(minPadY, layout.paper.y + layout.paper.h - padH - 16 * uiScale);
+        const targetPadY = layout.paper.y + layout.paper.h * 0.48 - padH * 0.5;
+        const padY = Math.max(minPadY, Math.min(maxPadY, targetPadY));
         this.el.baziNumpad.style.left = `${padX.toFixed(1)}px`;
         this.el.baziNumpad.style.top = `${padY.toFixed(1)}px`;
       }
     }
 
+    // Always keep the antique lore card visible to the RIGHT of the letter paper when space permits.
     if (this.el.baziLoreTip && layout.paper) {
-      this.el.baziLoreTip.classList.toggle('hidden', showNumpad);
-      if (!showNumpad) {
-        const tipW = 268 * uiScale;
-        const rightEdge = layout.paper.x + layout.paper.w;
-        const roomRight = window.innerWidth - rightEdge;
-        const fitsRight = roomRight >= tipW + 24 * uiScale;
-        this.el.baziLoreTip.classList.toggle('is-compact-top', !fitsRight);
-        if (fitsRight) {
-          const tipX = rightEdge + 22 * uiScale;
-          const tipY = Math.max(96 * uiScale, layout.paper.y + 18 * uiScale);
-          this.el.baziLoreTip.style.left = `${tipX.toFixed(1)}px`;
-          this.el.baziLoreTip.style.top = `${tipY.toFixed(1)}px`;
-        } else {
-          this.el.baziLoreTip.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
-          this.el.baziLoreTip.style.top = `${Math.max(12, layout.paper.y * 0.14).toFixed(1)}px`;
-        }
+      this.el.baziLoreTip.classList.remove('hidden');
+      const tipW = 268 * uiScale;
+      const rightEdge = layout.paper.x + layout.paper.w;
+      const roomRight = window.innerWidth - rightEdge;
+      const fitsRight = roomRight >= tipW + 24 * uiScale;
+      this.el.baziLoreTip.classList.toggle('is-compact-top', !fitsRight);
+      if (fitsRight) {
+        const tipX = rightEdge + 22 * uiScale;
+        const tipY = Math.max(96 * uiScale, layout.paper.y + 18 * uiScale);
+        this.el.baziLoreTip.style.left = `${tipX.toFixed(1)}px`;
+        this.el.baziLoreTip.style.top = `${tipY.toFixed(1)}px`;
+      } else {
+        this.el.baziLoreTip.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
+        this.el.baziLoreTip.style.top = `${Math.max(12, layout.paper.y * 0.14).toFixed(1)}px`;
       }
     }
 
