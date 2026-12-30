@@ -60,6 +60,7 @@ export class UIController {
       btnBaziReset: document.getElementById('btn-bazi-reset'),
       btnBaziBack: document.getElementById('btn-bazi-back'),
       btnBaziFlip: document.getElementById('btn-bazi-flip'),
+      baziFlipGuide: document.getElementById('bazi-flip-guide'),
       btnRedraw: document.getElementById('btn-redraw'),
       btnConfirm: document.getElementById('btn-confirm'),
       confirmLabel: document.getElementById('confirm-label'),
@@ -98,6 +99,7 @@ export class UIController {
     });
 
     this.baziGender = 'qian';
+    this.baziFlipGuideDismissed = false;
     if (this.el.baziGenderBtn) {
       this.el.baziGenderBtn.addEventListener('click', () => {
         this.baziGender = this.baziGender === 'qian' ? 'kun' : 'qian';
@@ -361,6 +363,16 @@ export class UIController {
     if (this.el.baziYear) this.el.baziYear.focus();
   }
 
+  dismissBaZiFlipGuide() {
+    this.baziFlipGuideDismissed = true;
+    if (this.el.baziFlipGuide) this.el.baziFlipGuide.classList.add('hidden');
+    if (this.el.btnBaziFlip) this.el.btnBaziFlip.classList.remove('is-guided');
+  }
+
+  resetBaZiFlipGuide() {
+    this.baziFlipGuideDismissed = false;
+  }
+
   clearBaZiError() {
     if (this._baziNoticeTimer) {
       clearTimeout(this._baziNoticeTimer);
@@ -494,6 +506,13 @@ export class UIController {
     }
     if (this.el.btnBaziFlip) {
       this.el.btnBaziFlip.textContent = layout.flipped ? '翻回古笺' : '解读生辰';
+    }
+    const showFlipGuide = layout.state === 'done' && !layout.flipped && !this.baziFlipGuideDismissed;
+    if (this.el.baziFlipGuide) {
+      this.el.baziFlipGuide.classList.toggle('hidden', !showFlipGuide);
+    }
+    if (this.el.btnBaziFlip) {
+      this.el.btnBaziFlip.classList.toggle('is-guided', showFlipGuide);
     }
 
     if (this.el.baziBackDom) {

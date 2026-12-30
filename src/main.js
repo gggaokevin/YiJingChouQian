@@ -130,6 +130,7 @@ async function bootstrap() {
         return;
       }
       ui.clearBaZiError();
+      ui.resetBaZiFlipGuide();
       const analysis = analyzeBaZi({
         ...check.normalized,
         gender: input.gender
@@ -146,6 +147,7 @@ async function bootstrap() {
     onResetBaZi() {
       sound.ensureContext();
       sound.playPaperFlip();
+      ui.resetBaZiFlipGuide();
       sceneManager.baZiLetter.reset();
       markActive();
     },
@@ -157,6 +159,7 @@ async function bootstrap() {
         ui.showBaZiNotice('请缘主先填写生辰八字');
         ui.focusBaZiYear();
       } else {
+        if (res.ok) ui.dismissBaZiFlipGuide();
         ui.clearBaZiError();
       }
       markActive();
