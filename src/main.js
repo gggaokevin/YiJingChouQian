@@ -51,6 +51,7 @@ async function bootstrap() {
     } else {
       sceneManager.baZiLetter.setHovered(false);
       sceneManager.baZiLetter.setFlipped(false);
+      ui.closeBaZiNumpad();
       ui.clearBaZiError();
     }
   };
@@ -394,6 +395,9 @@ async function bootstrap() {
     if (e.button !== 0) return;
 
     if (activeCameraView === 'bazi') {
+      if (ui.isBaZiNumpadOpen()) {
+        ui.closeBaZiNumpad();
+      }
       const activeEl = document.activeElement;
       if (activeEl && activeEl.classList && activeEl.classList.contains('bazi-input')) {
         ui.blurBaZiInputs();

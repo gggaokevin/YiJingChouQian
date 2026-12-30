@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>抽签算命</title>
-  <script type="module" crossorigin src="./assets/index-3z7DxILq.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dp5uyJ2n.css">
+  <script type="module" crossorigin src="./assets/index-Z1TwQ6vT.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D8cVkWx9.css">
 </head>
 <body>
   <canvas id="scene-canvas"></canvas>
@@ -170,6 +170,35 @@
       <div class="bazi-tip-title">✦ 命理小贴士</div>
       <p class="bazi-tip-body">古代命理取《易经》「乾为天、坤为地」分阴阳，批注时会自动将「男 / 女」转译为<strong>「乾造 / 坤造」</strong>。</p>
       <p class="bazi-tip-sub">填妥批注后，点左下<strong>「解读生辰」</strong>可翻转信笺看白话详解。</p>
+    </div>
+    <div id="bazi-numpad" class="bazi-numpad hidden" role="dialog" aria-label="生辰数字木盘">
+      <div class="bnp-header">
+        <div class="bnp-head-text">
+          <span id="bnp-title" class="bnp-title">✦ 出生年份</span>
+          <span id="bnp-range" class="bnp-range">1900–2099 · 滚轮可调</span>
+        </div>
+        <button id="bnp-close" type="button" class="bnp-close" aria-label="收起数字盘">✕</button>
+      </div>
+      <div class="bnp-tabs" role="tablist" aria-label="切换生辰栏位">
+        <button type="button" class="bnp-tab is-active" data-slot="year"><span class="bnp-tab-label">年</span><span class="bnp-tab-val">—</span></button>
+        <button type="button" class="bnp-tab" data-slot="month"><span class="bnp-tab-label">月</span><span class="bnp-tab-val">—</span></button>
+        <button type="button" class="bnp-tab" data-slot="day"><span class="bnp-tab-label">日</span><span class="bnp-tab-val">—</span></button>
+        <button type="button" class="bnp-tab" data-slot="hour"><span class="bnp-tab-label">时</span><span class="bnp-tab-val">—</span></button>
+      </div>
+      <div class="bnp-grid">
+        <button type="button" class="bnp-key" data-key="1">1</button>
+        <button type="button" class="bnp-key" data-key="2">2</button>
+        <button type="button" class="bnp-key" data-key="3">3</button>
+        <button type="button" class="bnp-key" data-key="4">4</button>
+        <button type="button" class="bnp-key" data-key="5">5</button>
+        <button type="button" class="bnp-key" data-key="6">6</button>
+        <button type="button" class="bnp-key" data-key="7">7</button>
+        <button type="button" class="bnp-key" data-key="8">8</button>
+        <button type="button" class="bnp-key" data-key="9">9</button>
+        <button type="button" class="bnp-key bnp-key-fn" data-key="backspace">退格</button>
+        <button type="button" class="bnp-key" data-key="0">0</button>
+        <button type="button" id="bnp-next" class="bnp-key bnp-key-primary" data-key="next">下一格</button>
+      </div>
     </div>
     <form id="bazi-form" class="bazi-form" autocomplete="off" novalidate>
       <label id="bazi-slot-year" class="bazi-slot bazi-slot-year" for="bazi-year">

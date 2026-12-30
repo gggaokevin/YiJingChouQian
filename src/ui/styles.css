@@ -1087,7 +1087,8 @@ body.bazi-active .status-hint {
   transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.bazi-slot:focus-within {
+.bazi-slot:focus-within,
+.bazi-slot.is-active-slot {
   background: rgba(255, 248, 228, 0.92);
   border-style: solid;
   border-color: #a83222;
@@ -1127,7 +1128,8 @@ body.bazi-active .status-hint {
   text-align: center;
 }
 
-.bazi-slot:focus-within .bazi-slot-display::after {
+.bazi-slot:focus-within .bazi-slot-display::after,
+.bazi-slot.is-active-slot .bazi-slot-display::after {
   content: "";
   display: block;
   width: calc(16 * var(--pu));
@@ -1513,6 +1515,202 @@ body.bazi-active .status-hint {
   }
   50% {
     transform: translate(-50%, -8px);
+  }
+}
+
+/* Antique carved rosewood & brass mouse keypad (for Wallpaper Engine desktop users) */
+.bazi-numpad {
+  position: fixed;
+  width: 274px;
+  padding: 15px 15px 16px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 25% 0%, rgba(168, 118, 56, 0.14) 0%, transparent 55%),
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 214, 150, 0.022) 0px,
+      rgba(255, 214, 150, 0.022) 2px,
+      rgba(0, 0, 0, 0.04) 2px,
+      rgba(0, 0, 0, 0.04) 6px
+    ),
+    linear-gradient(165deg, #2d1d13 0%, #1d120c 58%, #150c07 100%);
+  border: 1.5px solid rgba(214, 174, 104, 0.68);
+  box-shadow:
+    inset 0 0 0 4px rgba(15, 9, 5, 0.72),
+    inset 0 0 0 5px rgba(214, 174, 104, 0.28),
+    inset 0 1px 0 rgba(255, 226, 168, 0.18),
+    0 18px 42px rgba(0, 0, 0, 0.62);
+  transform: scale(var(--ui-scale));
+  transform-origin: top left;
+  pointer-events: auto;
+  z-index: 32;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bnp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(214, 174, 104, 0.28);
+}
+
+.bnp-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bnp-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  color: #f4ca78;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+.bnp-range {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: rgba(232, 206, 162, 0.72);
+  letter-spacing: 0.04em;
+}
+
+.bnp-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid rgba(214, 174, 104, 0.35);
+  background: rgba(58, 36, 22, 0.65);
+  color: #e6c68e;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.bnp-close:hover {
+  background: rgba(143, 35, 24, 0.8);
+  border-color: rgba(242, 198, 120, 0.75);
+  color: #fff2d6;
+}
+
+.bnp-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bnp-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(204, 162, 92, 0.28);
+  background: rgba(16, 10, 6, 0.56);
+  color: rgba(226, 198, 152, 0.72);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.bnp-tab:hover {
+  border-color: rgba(228, 188, 114, 0.62);
+  color: #f6e0b4;
+}
+
+.bnp-tab.is-active {
+  background: linear-gradient(180deg, rgba(146, 38, 26, 0.88) 0%, rgba(102, 24, 16, 0.92) 100%);
+  border-color: rgba(240, 196, 116, 0.82);
+  color: #fff2d4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+}
+
+.bnp-tab-label {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.bnp-tab-val {
+  font-family: "Consolas", "SF Mono", "Microsoft YaHei", monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  opacity: 0.92;
+}
+
+.bnp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.bnp-key {
+  height: 46px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 170, 98, 0.36);
+  background: linear-gradient(180deg, #432b1c 0%, #2b1a10 62%, #22140c 100%);
+  color: #f6deb0;
+  font-family: "Consolas", "SF Mono", "Microsoft YaHei", monospace;
+  font-size: 21px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 168, 0.22),
+    inset 0 -2px 0 rgba(12, 7, 4, 0.65),
+    0 3px 0 #120a05,
+    0 5px 12px rgba(0, 0, 0, 0.42);
+  transition: transform 0.08s ease, filter 0.14s ease, border-color 0.14s ease, box-shadow 0.08s ease;
+}
+
+.bnp-key:hover {
+  filter: brightness(1.12);
+  border-color: rgba(238, 198, 122, 0.72);
+}
+
+.bnp-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 0 #120a05;
+}
+
+.bnp-key-fn {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #523b26 0%, #3a2717 100%);
+  color: #f0d7a8;
+}
+
+.bnp-key-primary {
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #b33022 0%, #861e15 100%);
+  border-color: rgba(236, 192, 110, 0.76);
+  color: #fff2d4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 170, 0.3),
+    inset 0 -2px 0 rgba(62, 12, 8, 0.65),
+    0 3px 0 #3f0e09,
+    0 5px 12px rgba(0, 0, 0, 0.45);
+}
+
+@media (pointer: coarse) and (hover: none) {
+  .bazi-numpad {
+    display: none !important;
   }
 }
 

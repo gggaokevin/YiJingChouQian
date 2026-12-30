@@ -15,6 +15,14 @@ const LIGHTING_LABELS = {
   night: '光影氛围：夜阑烛火'
 };
 
+const BAZI_SLOT_ORDER = ['year', 'month', 'day', 'hour'];
+const BAZI_SLOT_META = {
+  year:  { label: '出生年份', range: '1900–2099 · 滚轮可调', min: 1900, max: 2099, fallback: 1996, maxLen: 4 },
+  month: { label: '出生月份', range: '1–12 · 滚轮可调',      min: 1,    max: 12,   fallback: 8,    maxLen: 2 },
+  day:   { label: '出生日期', range: '1–31 · 滚轮可调',      min: 1,    max: 31,   fallback: 15,   maxLen: 2 },
+  hour:  { label: '出生时辰', range: '0–23 · 可留空',        min: 0,    max: 23,   fallback: 14,   maxLen: 2 }
+};
+
 export class UIController {
   constructor(callbacks) {
     this.cb = callbacks;
@@ -59,6 +67,11 @@ export class UIController {
       baziError: document.getElementById('bazi-error'),
       baziErrorMsg: document.getElementById('bazi-error-msg'),
       baziLoreTip: document.getElementById('bazi-lore-tip'),
+      baziNumpad: document.getElementById('bazi-numpad'),
+      bnpTitle: document.getElementById('bnp-title'),
+      bnpRange: document.getElementById('bnp-range'),
+      bnpClose: document.getElementById('bnp-close'),
+      bnpNext: document.getElementById('bnp-next'),
       baziActionBar: document.getElementById('bazi-action-bar'),
       btnBaziSkip: document.getElementById('btn-bazi-skip'),
       btnBaziReset: document.getElementById('btn-bazi-reset'),
@@ -104,6 +117,14 @@ export class UIController {
 
     this.baziGender = 'qian';
     this.baziFlipGuideDismissed = false;
+    this.activeBaZiSlot = null;
+    this.baziNumpadOpen = false;
+    this._baziSlotMap = {
+      year:  { slot: this.el.baziSlotYear,  input: this.el.baziYear },
+      month: { slot: this.el.baziSlotMonth, input: this.el.baziMonth },
+      day:   { slot: this.el.baziSlotDay,   input: this.el.baziDay },
+      hour:  { slot: this.el.baziSlotHour,  input: this.el.baziHour }
+    };
     if (this.el.baziGenderBtn) {
       this.el.baziGenderBtn.addEventListener('click', () => {
         this.baziGender = this.baziGender === 'qian' ? 'kun' : 'qian';
@@ -112,6 +133,52 @@ export class UIController {
       });
     }
     const baziInputs = [this.el.baziYear, this.el.baziMonth, this.el.baziDay, this.el.baziHour].filter(Boolean);
+    BAZI_SLOT_ORDER.forEach((slotKey) => {
+      const entry = this._baziSlotMap[slotKey];
+      if (!entry || !entry.slot || !entry.input) return;
+      entry.slot.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') {
+          this.openBaZiNumpad(slotKey);
+        }
+      });
+      entry.slot.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const meta = BAZI_SLOT_META[slotKey];
+        const curStr = (entry.input.value || '').trim();
+        let cur = curStr === '' ? meta.fallback : parseInt(curStr, 10);
+        if (Number.isNaN(cur)) cur = meta.fallback;
+        const delta = e.deltaY < 0 ? 1 : -1;
+        const nextVal = Math.max(meta.min, Math.min(meta.max, cur + delta));
+        entry.input.value = String(nextVal);
+        this._syncBaZiSlotDisplay(entry.input);
+        if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+      }, { passive: false });
+    });
+
+    if (this.el.baziNumpad) {
+      const preventSteal = (e) => e.preventDefault();
+      this.el.baziNumpad.addEventListener('pointerdown', preventSteal);
+      this.el.baziNumpad.addEventListener('mousedown', preventSteal);
+      this.el.baziNumpad.addEventListener('click', (e) => {
+        const tabBtn = e.target.closest('.bnp-tab');
+        if (tabBtn && tabBtn.dataset.slot) {
+          this.setActiveBaZiSlot(tabBtn.dataset.slot);
+          const targetEntry = this._baziSlotMap[tabBtn.dataset.slot];
+          if (targetEntry && targetEntry.input) targetEntry.input.focus();
+          if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+          return;
+        }
+        const keyBtn = e.target.closest('.bnp-key');
+        if (!keyBtn) return;
+        this._handleBaZiNumpadKey(keyBtn.dataset.key);
+      });
+    }
+    if (this.el.bnpClose) {
+      this.el.bnpClose.addEventListener('click', () => {
+        this.closeBaZiNumpad();
+      });
+    }
+
     baziInputs.forEach((inp, idx) => {
       inp.addEventListener('input', () => {
         this._syncBaZiSlotDisplay(inp);
@@ -123,8 +190,12 @@ export class UIController {
         const next = baziInputs[idx + 1];
         if (next) {
           next.focus();
+          if (this.baziNumpadOpen) {
+            this.setActiveBaZiSlot(BAZI_SLOT_ORDER[idx + 1]);
+          }
         } else {
           inp.blur();
+          this.closeBaZiNumpad();
           this.resetViewportAfterInput();
         }
       });
@@ -146,6 +217,7 @@ export class UIController {
     if (this.el.baziForm) {
       this.el.baziForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        this.closeBaZiNumpad();
         this.blurBaZiInputs();
         this.resetViewportAfterInput();
         if (this.cb.onSubmitBaZi) {
@@ -166,17 +238,20 @@ export class UIController {
     }
     if (this.el.btnBaziReset) {
       this.el.btnBaziReset.addEventListener('click', () => {
+        this.closeBaZiNumpad();
         this.clearBaZiError();
         if (this.cb.onResetBaZi) this.cb.onResetBaZi();
       });
     }
     if (this.el.btnBaziBack) {
       this.el.btnBaziBack.addEventListener('click', () => {
+        this.closeBaZiNumpad();
         if (this.cb.onSelectCameraView) this.cb.onSelectCameraView('idle');
       });
     }
     if (this.el.btnBaziFlip) {
       this.el.btnBaziFlip.addEventListener('click', () => {
+        this.closeBaZiNumpad();
         if (this.cb.onToggleBaZiFlip) this.cb.onToggleBaZiFlip();
       });
     }
@@ -415,6 +490,112 @@ export class UIController {
     const text = isEmpty ? (inputEl.dataset.placeholder || '') : clean;
     display.classList.toggle('is-placeholder', isEmpty);
     display.innerHTML = text.split('').map((ch) => `<span>${ch}</span>`).join('');
+    this._syncBaZiNumpadTabs();
+  }
+
+  _syncBaZiNumpadTabs() {
+    if (!this.el.baziNumpad) return;
+    for (const tab of this.el.baziNumpad.querySelectorAll('.bnp-tab')) {
+      const k = tab.dataset.slot;
+      const entry = this._baziSlotMap[k];
+      const val = entry && entry.input ? (entry.input.value || '').trim() : '';
+      const valSpan = tab.querySelector('.bnp-tab-val');
+      if (valSpan) valSpan.textContent = val || '—';
+      tab.classList.toggle('is-active', this.baziNumpadOpen && k === this.activeBaZiSlot);
+    }
+  }
+
+  openBaZiNumpad(slotKey) {
+    if (!BAZI_SLOT_META[slotKey]) return;
+    this.baziNumpadOpen = true;
+    this.setActiveBaZiSlot(slotKey);
+  }
+
+  setActiveBaZiSlot(slotKey) {
+    if (!BAZI_SLOT_META[slotKey]) return;
+    this.activeBaZiSlot = slotKey;
+    const meta = BAZI_SLOT_META[slotKey];
+    if (this.el.bnpTitle) this.el.bnpTitle.textContent = `✦ ${meta.label}`;
+    if (this.el.bnpRange) this.el.bnpRange.textContent = meta.range;
+    if (this.el.bnpNext) this.el.bnpNext.textContent = slotKey === 'hour' ? '完成' : '下一格';
+    BAZI_SLOT_ORDER.forEach((k) => {
+      const entry = this._baziSlotMap[k];
+      if (entry && entry.slot) {
+        entry.slot.classList.toggle('is-active-slot', this.baziNumpadOpen && k === slotKey);
+      }
+    });
+    this._syncBaZiNumpadTabs();
+  }
+
+  closeBaZiNumpad() {
+    this.baziNumpadOpen = false;
+    this.activeBaZiSlot = null;
+    BAZI_SLOT_ORDER.forEach((k) => {
+      const entry = this._baziSlotMap[k];
+      if (entry && entry.slot) {
+        entry.slot.classList.remove('is-active-slot');
+      }
+    });
+    if (this.el.baziNumpad) {
+      this.el.baziNumpad.classList.add('hidden');
+    }
+    this._syncBaZiNumpadTabs();
+  }
+
+  isBaZiNumpadOpen() {
+    return this.baziNumpadOpen;
+  }
+
+  _handleBaZiNumpadKey(key) {
+    if (!key) return;
+    const slotKey = this.activeBaZiSlot || 'year';
+    const meta = BAZI_SLOT_META[slotKey];
+    const entry = this._baziSlotMap[slotKey];
+    if (!meta || !entry || !entry.input) return;
+
+    const idx = BAZI_SLOT_ORDER.indexOf(slotKey);
+    const advanceNext = () => {
+      const nextKey = BAZI_SLOT_ORDER[idx + 1];
+      if (nextKey) {
+        this.setActiveBaZiSlot(nextKey);
+        const nextEntry = this._baziSlotMap[nextKey];
+        if (nextEntry && nextEntry.input) nextEntry.input.focus();
+      } else {
+        this.closeBaZiNumpad();
+        this.blurBaZiInputs();
+      }
+    };
+
+    if (key === 'next') {
+      if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+      advanceNext();
+      return;
+    }
+
+    if (key === 'backspace') {
+      const cur = entry.input.value || '';
+      entry.input.value = cur.slice(0, -1);
+      this._syncBaZiSlotDisplay(entry.input);
+      if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+      return;
+    }
+
+    if (/^[0-9]$/.test(key)) {
+      const cur = entry.input.value || '';
+      const nextVal = cur.length >= meta.maxLen ? key : cur + key;
+      entry.input.value = nextVal;
+      this._syncBaZiSlotDisplay(entry.input);
+      if (this.cb.onBaZiInputTick) this.cb.onBaZiInputTick();
+
+      // Smart auto-advance when a field is unambiguously complete
+      if (
+        (slotKey === 'year' && nextVal.length === 4) ||
+        (slotKey === 'month' && (nextVal.length === 2 || (nextVal.length === 1 && Number(nextVal) >= 2))) ||
+        (slotKey === 'day' && (nextVal.length === 2 || (nextVal.length === 1 && Number(nextVal) >= 4)))
+      ) {
+        advanceNext();
+      }
+    }
   }
 
   syncAllBaZiSlots() {
@@ -518,6 +699,7 @@ export class UIController {
   syncBaZiOverlay(layout, isVisible) {
     if (!this.el.baziOverlay) return;
     if (!isVisible || !layout) {
+      this.closeBaZiNumpad();
       this.el.baziOverlay.classList.add('hidden');
       return;
     }
@@ -537,6 +719,9 @@ export class UIController {
     };
 
     const showForm = layout.state === 'prompt' && !layout.flipped && (layout.flipT || 0) < 0.05;
+    if (!showForm && this.baziNumpadOpen) {
+      this.closeBaZiNumpad();
+    }
     if (this.el.baziForm) {
       this.el.baziForm.classList.toggle('hidden', !showForm);
     }
@@ -555,21 +740,41 @@ export class UIController {
     }
 
     // Square-ish antique lore card anchored cleanly to the RIGHT of the letter paper when space permits;
-    // on narrow split windows it docks cleanly above the paper so it NEVER covers vertical calligraphy.
+    // when desktop mouse numpad is open, swap it into the exact right-column dock cleanly.
+    const showNumpad = Boolean(this.baziNumpadOpen && showForm && layout.paper);
+    if (this.el.baziNumpad) {
+      this.el.baziNumpad.classList.toggle('hidden', !showNumpad);
+      if (showNumpad) {
+        const padW = 274 * uiScale;
+        const padH = 350 * uiScale;
+        const rightEdge = layout.paper.x + layout.paper.w;
+        const roomRight = window.innerWidth - rightEdge;
+        const fitsRight = roomRight >= padW + 24 * uiScale;
+        const padX = fitsRight ? rightEdge + 22 * uiScale : Math.max(16, layout.paper.x + 18 * uiScale);
+        const maxPadY = Math.max(16, window.innerHeight - padH - 132 * uiScale);
+        const padY = Math.max(18, Math.min(maxPadY, layout.paper.y + 18 * uiScale));
+        this.el.baziNumpad.style.left = `${padX.toFixed(1)}px`;
+        this.el.baziNumpad.style.top = `${padY.toFixed(1)}px`;
+      }
+    }
+
     if (this.el.baziLoreTip && layout.paper) {
-      const tipW = 268 * uiScale;
-      const rightEdge = layout.paper.x + layout.paper.w;
-      const roomRight = window.innerWidth - rightEdge;
-      const fitsRight = roomRight >= tipW + 24 * uiScale;
-      this.el.baziLoreTip.classList.toggle('is-compact-top', !fitsRight);
-      if (fitsRight) {
-        const tipX = rightEdge + 22 * uiScale;
-        const tipY = Math.max(96 * uiScale, layout.paper.y + 18 * uiScale);
-        this.el.baziLoreTip.style.left = `${tipX.toFixed(1)}px`;
-        this.el.baziLoreTip.style.top = `${tipY.toFixed(1)}px`;
-      } else {
-        this.el.baziLoreTip.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
-        this.el.baziLoreTip.style.top = `${Math.max(12, layout.paper.y * 0.14).toFixed(1)}px`;
+      this.el.baziLoreTip.classList.toggle('hidden', showNumpad);
+      if (!showNumpad) {
+        const tipW = 268 * uiScale;
+        const rightEdge = layout.paper.x + layout.paper.w;
+        const roomRight = window.innerWidth - rightEdge;
+        const fitsRight = roomRight >= tipW + 24 * uiScale;
+        this.el.baziLoreTip.classList.toggle('is-compact-top', !fitsRight);
+        if (fitsRight) {
+          const tipX = rightEdge + 22 * uiScale;
+          const tipY = Math.max(96 * uiScale, layout.paper.y + 18 * uiScale);
+          this.el.baziLoreTip.style.left = `${tipX.toFixed(1)}px`;
+          this.el.baziLoreTip.style.top = `${tipY.toFixed(1)}px`;
+        } else {
+          this.el.baziLoreTip.style.left = `${(layout.paper.x + layout.paper.w * 0.5).toFixed(1)}px`;
+          this.el.baziLoreTip.style.top = `${Math.max(12, layout.paper.y * 0.14).toFixed(1)}px`;
+        }
       }
     }
 
