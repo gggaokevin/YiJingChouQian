@@ -1,10 +1,13 @@
 {
-  "title": "抽签算命",
-  "description": "Blender 精雕古朴暗木签筒与中式古风书房场景、60支六十甲子易经灵签与实录竹木碰撞音效的交互式 3D 动态壁纸。支持摇前「今日所求」方向选择、真实加速度急抖出签、10°/60° 双视角自由切换、整屏居中兼左侧1/4零遮挡与全分辨率等比例缩放，以及一屏免滚动的现代白话三段解签。",
+  "title": "易经抽签算命",
+  "description": "3D古风书斋互动壁纸。拖动签筒摇匀上抖可以抽六十甲子易经签，支持掷筊、插香燃签、昼夜时钟农历；V2新增3D翻面宣纸生辰八字详解，避让桌面图标。",
   "type": "web",
   "file": "index.html",
   "preview": "preview.jpg",
   "contentrating": "Everyone",
+  "visibility": "public",
+  "workshopid": "3866682961",
+  "workshopurl": "steam://url/CommunityFilePage/3866682961",
   "tags": [
     "Relaxing",
     "Abstract",

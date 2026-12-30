@@ -7,9 +7,11 @@
 - 启动时可顺手清理旧版遗留存储键（`qiantong_burning_v1`、`qiantong_burning_v2`、`qiantong_burning_v3`），确保任何历史缓存都不会污染空炉状态。
 
 ## 2. 已锁定的项目基线
-- **项目名称**：`抽签算命`（Wallpaper Engine `type: "web"`）。
+- **项目名称**：`易经抽签算命`（Wallpaper Engine `type: "web"`）。
+- **Steam Workshop ID**：`3866682961`（`steam://url/CommunityFilePage/3866682961`）。
+- **Wallpaper Engine 本地项目目录**：`F:\SteamLibrary\steamapps\common\wallpaper_engine\projects\myprojects\抽签算命`。
 - **桌面安全区**：画面与中央 UI 严格避开左侧 `0–25%` 桌面图标区域，底部按钮与提示条抬高避开 Windows 任务栏。
 - **博杯（掷筊）提示卡**：默认收起，位于右侧空档且与右侧三枚按钮（视角切换 + 重抽 + 确认签运）宽度严丝合缝齐平，底部标签与按钮保持单行不换行，不遮挡 3D 博杯。
 - **音效锁定**：仅打包并启用 6 条锁定音效（`01@50%`、`07`、`10`、`12`、`17@70%`、`19@70%`）。
 - **燃烧质感**：短暂点燃明火（`~2.0s`）后自然熄灭为真实焖燃香灰炭头（酥松灰白香灰 + 呼吸暗红炭火 + 锯齿焦边 + 层流丝缕青烟）。
-- **发布验收**：每次改动模型/代码后必须执行 `npm run build` 与 `python scripts/package_release.py V1_release`，并在浏览器中实测确认 **0 报错、0 穿模、刷新后空炉无烟**。
+- **发布验收**：每次改动模型/代码后必须执行 `npm run build` 与 `python scripts/package_release.py V2_release`，并在浏览器中实测确认 **0 报错、0 穿模、刷新后空炉无烟**。
