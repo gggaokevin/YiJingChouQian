@@ -1,0 +1,79 @@
+{
+  "title": "抽签算命",
+  "description": "Blender 精雕古朴暗木签筒与中式古风书房场景、60支六十甲子易经灵签与实录竹木碰撞音效的交互式 3D 动态壁纸。支持摇前「今日所求」方向选择、真实加速度急抖出签、10°/60° 双视角自由切换、整屏居中兼左侧1/4零遮挡与全分辨率等比例缩放，以及一屏免滚动的现代白话三段解签。",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "contentrating": "Everyone",
+  "tags": [
+    "Relaxing",
+    "Abstract",
+    "Technology"
+  ],
+  "general": {
+    "properties": {
+      "safe_left_pct": {
+        "order": 1,
+        "text": "左侧图标安全区宽度 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "value": 25
+      },
+      "lighting_mode": {
+        "order": 2,
+        "text": "书房光影氛围",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "随本机时间自动昼夜",
+            "value": "auto"
+          },
+          {
+            "label": "书房日景（暖窗日光）",
+            "value": "day"
+          },
+          {
+            "label": "夜阑烛火（摇曳暖烛）",
+            "value": "night"
+          }
+        ]
+      },
+      "master_volume": {
+        "order": 3,
+        "text": "音效主音量 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 78
+      },
+      "enable_smoke": {
+        "order": 4,
+        "text": "香炉青烟与微尘",
+        "type": "bool",
+        "value": true
+      },
+      "idle_power_save": {
+        "order": 5,
+        "text": "闲置自动省电降帧",
+        "type": "bool",
+        "value": true
+      },
+      "abnormal_rate": {
+        "order": 6,
+        "text": "摇多/摇少异常概率 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "value": 20
+      },
+      "enable_jiaobei": {
+        "order": 7,
+        "text": "确认签运时开启「掷筊问神」",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}

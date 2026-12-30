@@ -1,0 +1,68 @@
+[
+  {
+    "id": "01",
+    "file": "01_falling_bamboo.mp3",
+    "url": "./audio/audition/01_falling_bamboo.mp3",
+    "title": "散落天然竹签",
+    "enTitle": "Falling Bamboo",
+    "category": "shake",
+    "categoryLabel": "摇筒洗签候选",
+    "source": "Freesound CC0",
+    "sizeKB": 24.2
+  },
+  {
+    "id": "07",
+    "file": "07_wood_hard_hit.mp3",
+    "url": "./audio/audition/07_wood_hard_hit.mp3",
+    "title": "实木清脆敲击（已选落签）",
+    "enTitle": "Wood hard hit",
+    "category": "drop",
+    "categoryLabel": "落案敲击 / 拨签候选",
+    "source": "Mixkit",
+    "sizeKB": 11.9
+  },
+  {
+    "id": "10",
+    "file": "10_twig_breaking.mp3",
+    "url": "./audio/audition/10_twig_breaking.mp3",
+    "title": "细枝干竹脆响（已选摇签）",
+    "enTitle": "Twig breaking",
+    "category": "drop",
+    "categoryLabel": "落案敲击 / 拨签候选",
+    "source": "Mixkit",
+    "sizeKB": 36.3
+  },
+  {
+    "id": "12",
+    "file": "12_soft_click.mp3",
+    "url": "./audio/audition/12_soft_click.mp3",
+    "title": "轻巧点选脆响",
+    "enTitle": "Typewriter soft click",
+    "category": "drop",
+    "categoryLabel": "落案敲击 / 拨签候选",
+    "source": "Mixkit",
+    "sizeKB": 3.4
+  },
+  {
+    "id": "17",
+    "file": "17_paper_flip.mp3",
+    "url": "./audio/audition/17_paper_flip.mp3",
+    "title": "单页宣纸轻翻",
+    "enTitle": "Paper_Flip_01",
+    "category": "scroll",
+    "categoryLabel": "宣纸展卷 / 翻簿候选",
+    "source": "Freesound CC0",
+    "sizeKB": 22.5
+  },
+  {
+    "id": "19",
+    "file": "19_meditation_bell.mp3",
+    "url": "./audio/audition/19_meditation_bell.mp3",
+    "title": "净音禅修冥想钟",
+    "enTitle": "bell-meditation_cleaned.wav",
+    "category": "chime",
+    "categoryLabel": "禅意古磬 / 颂钵候选",
+    "source": "Freesound CC0",
+    "sizeKB": 326.8
+  }
+]

@@ -1,0 +1,20 @@
+# Dependencies & dev build output
+node_modules/
+dist/
+
+# Large raw Blender/PolyHaven authoring assets (not required to run or build the web app)
+assets/source/
+
+# Packaged zip archives (keep unpacked releases/V1_release/ tracked for direct static deploy & Wallpaper Engine)
+releases/*.zip
+
+# OS / Editor / Env
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.pyc

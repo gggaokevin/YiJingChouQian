@@ -1,0 +1,21 @@
+{
+  "name": "yijingchouqian",
+  "version": "1.0.0",
+  "private": true,
+  "description": "古朴写实六十甲子易经灵签 Wallpaper Engine 动态网页壁纸",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --host 127.0.0.1",
+    "build:blender": "\"F:\\SteamLibrary\\steamapps\\common\\Blender\\blender.exe\" --background --python scripts/build_blender_assets.py",
+    "build:audio": "python scripts/generate_audio_assets.py"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

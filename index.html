@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>抽签算命</title>
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- Pre-shake topic selector bar inside right 3/4 safe area -->
+  <div id="wish-bar" class="wish-bar" role="group" aria-label="今日所求方向">
+    <div class="wish-bar-inner">
+      <span class="wish-label">今日所求</span>
+      <button class="wish-btn active" data-topic="overall">综合</button>
+      <button class="wish-btn" data-topic="career">事业</button>
+      <button class="wish-btn" data-topic="wealth">财运</button>
+      <button class="wish-btn" data-topic="love">感情</button>
+      <button class="wish-btn" data-topic="health">健康</button>
+    </div>
+  </div>
+
+  <!-- Floating status / hint inside the right 3/4 safe area -->
+  <div id="status-hint" class="status-hint" aria-live="polite">
+    <span id="status-text">按住签筒左右摇匀，快速向上急抖出签</span>
+  </div>
+
+  <!-- Hover tooltip card for dropped stick inspection -->
+  <div id="stick-tooltip" class="stick-tooltip hidden" aria-hidden="true">
+    <div class="tooltip-label" id="tt-label">第一签</div>
+    <div class="tooltip-symbol" id="tt-symbol">䷀</div>
+    <div class="tooltip-ganzhi" id="tt-ganzhi">甲子</div>
+    <div class="tooltip-hex" id="tt-hex">乾为天</div>
+    <div class="tooltip-el" id="tt-el">海中金 · 金</div>
+  </div>
+
+  <!-- Top-right subtle utility icon bar (fades in on hover) -->
+  <nav id="utility-bar" class="utility-bar" aria-label="快捷工具">
+    <a id="btn-audio-picker" class="icon-btn" href="./audio-picker.html" target="_blank" title="音效试听与挑选（20款实录）" aria-label="音效试听与挑选">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M9 18V5l12-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="16" r="3" />
+      </svg>
+    </a>
+    <button id="btn-mute" class="icon-btn" title="静音 / 开启音效" aria-label="静音开关">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path id="icon-vol-path" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M18.8 5.2a9.5 9.5 0 010 13.6" />
+      </svg>
+    </button>
+    <button id="btn-history" class="icon-btn" title="签簿（历史记录）" aria-label="历史签簿">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 5a2 2 0 012-2h11a1 1 0 011 1v15a1 1 0 01-1 1H6a2 2 0 01-2-2V5z" />
+        <path d="M8 7h7M8 11h7M8 15h4" />
+      </svg>
+    </button>
+    <button id="btn-lighting" class="icon-btn" title="光影氛围：自动昼夜" aria-label="切换光影氛围">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="4.2" />
+        <path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+      </svg>
+    </button>
+    <button id="btn-lock" class="icon-btn" title="防误触锁定 / 解锁" aria-label="锁屏防误触">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path id="icon-lock-shackle" d="M8 11V7a4 4 0 017.8-1.2" />
+      </svg>
+    </button>
+  </nav>
+
+  <!-- Subtle lock indicator when locked -->
+  <div id="lock-badge" class="lock-badge hidden">已锁定防误触</div>
+
+  <!-- Jiaobei toast message -->
+  <div id="jiaobei-toast" class="jiaobei-toast hidden">
+    <div class="jb-header">
+      <div class="jb-title-group">
+        <div id="jb-title" class="jb-title">圣杯</div>
+        <div id="jb-faces" class="jb-faces">一平一凸 · 阴阳相合</div>
+      </div>
+      <span id="jb-streak" class="jb-streak">第 1 掷</span>
+    </div>
+    <div id="jb-desc" class="jb-desc"></div>
+    <div class="jb-lore">
+      <strong>民俗小科普：</strong>「掷筊（博杯）」源自闽南、台湾与潮汕庙宇，以两片月牙木杯占问是非与验签——圣杯表允准可行，笑杯示条件未明宜再思，阴杯提醒暂缓避坑；连得「三连圣杯」寓意十拿九稳。
+    </div>
+    <div class="jb-bottom-row">
+      <div id="jb-legend" class="jb-legend">
+        <span class="jb-chip" data-jb="sheng" title="一平一凸 · 阴阳相合（吉）">圣杯·吉</span>
+        <span class="jb-chip" data-jb="xiao" title="两面皆平 · 阳面朝上（中性）">笑杯·平</span>
+        <span class="jb-chip" data-jb="yin" title="两面皆凸 · 阴面朝上（慎）">阴杯·慎</span>
+      </div>
+      <div class="jb-actions">
+        <button id="btn-jb-retry" class="seal-btn-ghost">再掷一次</button>
+        <button id="btn-jb-open" class="seal-btn-primary">启阅签诗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-right primary action buttons -->
+  <div id="action-bar" class="action-bar">
+    <button id="btn-jiaobei-toggle" class="action-btn btn-secondary btn-jiaobei-toggle" title="开启或关闭确认签运前的「掷筊问神」">
+      <svg class="btn-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M18.5 5.5c-4.5 1-8 5-8 9.5 0 1.8.6 3.5 1.7 4.8 4.4-.8 7.8-4.7 7.8-9.3 0-1.9-.5-3.6-1.5-5z" />
+        <path d="M5.5 18.5c4.5-1 8-5 8-9.5 0-1.8-.6-3.5-1.7-4.8-4.4.8-7.8 4.7-7.8 9.3 0 1.9.5 3.6 1.5 5z" opacity="0.55" />
+      </svg>
+      <span id="jiaobei-toggle-label">掷筊：关</span>
+    </button>
+    <button id="btn-view-toggle" class="action-btn btn-secondary btn-view-toggle" title="切换 10° 摇签视角 / 60° 俯视看签视角">
+      <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+        <circle cx="12" cy="12" r="2.8" />
+      </svg>
+      <span id="view-toggle-label">俯视看签</span>
+    </button>
+    <button id="btn-redraw" class="action-btn btn-secondary">
+      <span class="btn-ornament"></span>重抽
+    </button>
+    <button id="btn-confirm" class="action-btn btn-primary" disabled>
+      <span class="btn-seal-dot"></span>
+      <span id="confirm-label">确认签运</span>
+    </button>
+  </div>
+
+  <!-- Xuan-paper oracle scroll modal (strictly centered inside right safe area) -->
+  <div id="scroll-overlay" class="scroll-overlay hidden" role="dialog" aria-modal="true" aria-label="解签卷轴">
+    <div class="scroll-panel">
+      <button id="btn-close-scroll" class="scroll-close" aria-label="收起卷轴">收卷</button>
+      <header class="scroll-header">
+        <div class="scroll-title-row">
+          <div class="scroll-title">六十甲子易经灵签</div>
+          <div id="scroll-seal" class="vermilion-seal">吉</div>
+        </div>
+        <div id="scroll-pillars" class="scroll-pillars">丙午年 庚子月 戊申日 丁巳时</div>
+        <div class="topic-tabs" id="topic-tabs">
+          <button class="topic-tab active" data-topic="overall">综合</button>
+          <button class="topic-tab" data-topic="career">事业</button>
+          <button class="topic-tab" data-topic="wealth">财运</button>
+          <button class="topic-tab" data-topic="love">感情</button>
+          <button class="topic-tab" data-topic="health">健康</button>
+        </div>
+      </header>
+
+      <section id="scroll-cards" class="scroll-cards"></section>
+
+      <footer class="scroll-footer">
+        <div class="summary-meta">
+          <span class="grade-pill" id="scroll-overall-grade">上吉</span>
+          <span class="element-line" id="scroll-element-analysis"></span>
+        </div>
+        <p id="scroll-advice" class="scroll-advice"></p>
+        <div class="scroll-footer-actions">
+          <span class="burn-hint">确认后将三支灵签插炉引燃，香火续燃 2 小时祈福</span>
+          <button id="btn-commit-fortune" class="action-btn btn-primary btn-commit-fortune">确认今日运势 · 插香点燃</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Right-side history drawer (签簿) -->
+  <aside id="history-drawer" class="history-drawer hidden" aria-label="历史签簿">
+    <div class="drawer-header">
+      <span class="drawer-title">签簿 · 近三十录</span>
+      <div class="drawer-actions">
+        <button id="btn-clear-history" class="drawer-link">清空</button>
+        <button id="btn-close-history" class="drawer-link">关闭</button>
+      </div>
+    </div>
+    <div id="history-list" class="history-list"></div>
+  </aside>
+
+  <!-- Subtle initial loading fade -->
+  <div id="loading-screen" class="loading-screen">
+    <div class="loading-inner">
+      <div class="loading-seal">灵签</div>
+      <div class="loading-text">正在陈设案头器物……</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
