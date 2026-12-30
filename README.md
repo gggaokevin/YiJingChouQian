@@ -1,6 +1,6 @@
 # 易经抽签算命
 
-把一座会呼吸的中式书斋搬上桌面：亲手摇筒求支易经灵签，掷筊问心、焚香祈福，还能在古笺上测算生辰八字、翻纸看白话详解，自带昼夜光影与农历时钟，闲暇解闷又治愈。
+摇签筒求支易经灵签，掷筊问心，焚香祈福，还能在古笺上测算生辰八字、看白话详解，自带昼夜光影与农历时钟，闲暇解闷又治愈。
 
 - 在线体验：https://yijingchouqian.gggaokevin.workers.dev
 - Steam 创意工坊：https://steamcommunity.com/sharedfiles/filedetails/?id=3866682961
