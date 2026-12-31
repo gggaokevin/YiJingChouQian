@@ -8,26 +8,40 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { StickTextureFactory } from './StickTextureAtlas.js';
 import { SmokeEffect } from './SmokeEffect.js';
 import { StudyDisplays } from './StudyDisplays.js';
 import { IncenseRitual } from './IncenseRitual.js';
 import { BaZiLetter } from './BaZiLetter.js';
 
-function createFallbackEnvironment(renderer) {
+function createStudyEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#241a12');
-  const win = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.5, 3.5),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe8c4').multiplyScalar(2.4) })
-  );
-  win.position.set(3.4, 3.0, 2.8);
-  win.lookAt(0, 0, 0);
-  envScene.add(win);
-  const rt = pmrem.fromScene(envScene, 0.04);
+  envScene.background = new THREE.Color('#21170f');
+
+  const addEmitter = (w, h, color, intensity, pos) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity) })
+    );
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(0, 0, 0);
+    envScene.add(mesh);
+  };
+
+  // Warm rice-paper window key
+  addEmitter(4.6, 3.4, '#ffecd0', 2.8, [3.2, 2.8, 2.6]);
+  // Soft cool upper skylight rim
+  addEmitter(5.5, 3.0, '#b9cce8', 0.95, [-2.8, 3.4, -2.0]);
+  // Warm antique lantern accent
+  addEmitter(2.2, 2.2, '#ffbe6e', 2.1, [2.2, 2.2, -3.2]);
+  // Warm rosewood desk & wall bounce
+  addEmitter(6.0, 4.0, '#6e4222', 0.65, [0.0, -3.2, 0.5]);
+  addEmitter(6.0, 3.5, '#583820', 0.55, [-3.6, 1.0, 1.8]);
+
+  const rt = pmrem.fromScene(envScene, 0.045);
   pmrem.dispose();
   return rt.texture;
 }
@@ -53,7 +67,7 @@ export class SceneManager {
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    this.envMap = createFallbackEnvironment(this.renderer);
+    this.envMap = createStudyEnvironment(this.renderer);
     this.scene.environment = this.envMap;
 
     this.camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.05, 16);
@@ -85,7 +99,11 @@ export class SceneManager {
     this.curCamTarget = this._getPresetTarget('idle');
 
     this.stickTextures = new StickTextureFactory(THREE);
+    this.dracoLoader = new DRACOLoader();
+    this.dracoLoader.setDecoderPath('./draco/');
+    this.dracoLoader.setDecoderConfig({ type: 'wasm' });
     this.loader = new GLTFLoader();
+    this.loader.setDRACOLoader(this.dracoLoader);
     this.lights = {};
     this.isNightActive = false;
     this.flickerTime = 0;
@@ -164,7 +182,8 @@ export class SceneManager {
     const key = new THREE.DirectionalLight('#ffdfb0', 2.25);
     key.position.set(0.85, 1.15, 0.95);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    const isMobileGpu = Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 600;
+    key.shadow.mapSize.set(isMobileGpu ? 512 : 1024, isMobileGpu ? 512 : 1024);
     key.shadow.camera.near = 0.2;
     key.shadow.camera.far = 3.6;
     key.shadow.camera.left = -0.52;
@@ -261,7 +280,8 @@ export class SceneManager {
     const rect = this.canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width || window.innerWidth));
     const h = Math.max(1, Math.round(rect.height || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobileGpu = Math.min(w, h) < 600;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 2);
 
     if (!force && w === this.lastCssW && h === this.lastCssH && dpr === this.lastDpr) {
       return;
@@ -346,12 +366,12 @@ export class SceneManager {
         );
       });
 
-    // Critical first-paint assets only (~10 MB total; secondary assets stream in background)
+    // Critical first-paint assets only (~1.1 MB total with Draco + WebP; secondary assets stream in background)
     const [envGltf, qtGltf, stickGltf] = await Promise.all([
       loadGLB('./models/table_env.glb', true),
       loadGLB('./models/qiantong.glb', true),
       loadGLB('./models/stick.glb', true),
-      this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.jpg')
+      this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.webp')
     ]);
     if (onProgress) onProgress(100);
 
@@ -361,6 +381,8 @@ export class SceneManager {
         obj.castShadow = obj.name.includes('Censer') || obj.name.includes('Paperweight');
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         mats.forEach((m) => this._boostMaterialTextures(m));
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
       }
     });
     this.studyDisplays.bindToEnvironment(envGltf.scene);
@@ -421,8 +443,7 @@ export class SceneManager {
           });
           this.baZiLetter.setWeightModel(weightGltf.scene);
         }
-      }),
-      this._loadStudioHDRI()
+      })
     ]);
   }
 
@@ -806,6 +827,7 @@ export class SceneManager {
 
   dispose() {
     if (this._ro) this._ro.disconnect();
+    if (this.dracoLoader) this.dracoLoader.dispose();
     this.baZiLetter.dispose();
     this.studyDisplays.dispose();
     this.stickTextures.dispose();

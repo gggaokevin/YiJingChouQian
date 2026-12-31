@@ -5,12 +5,11 @@
  *     of the 60 sticks INSIDE the cylinder with bamboo clack sound — NEVER drops sticks.
  *   - Flick UPWARD (dy < 0): tilts & jerks cylinder slightly, launches internal sticks upward visibly,
  *     and after 1–2 crisp upward flicks naturally spills sticks out of the rim.
- *   - Dropped sticks (1–5) use genuine Rapier3D rigid-body fall, then cleanly arrange flat, face-UP,
- *     red-tip toward -Z, upright readable, with zero overlap or clipping.
+ *   - Dropped sticks (1–5) use a lightweight analytical 3D rigid-body integrator (zero WASM),
+ *     then cleanly arrange flat, face-UP, red-tip toward -Z, upright readable, with zero overlap.
  */
 
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
 
 const STICK_HALF_X = 0.0072;
 const STICK_HALF_Y = 0.1275;
@@ -18,8 +17,74 @@ const STICK_HALF_Z = 0.0016;
 const TUBE_HEIGHT = 0.242;
 const TUBE_INNER_R = 0.046;
 const TUBE_FLOOR_Y = 0.017;
+const GRAVITY = -9.81;
+const DESK_REST_Y = 0.0065;
+const WALL_MIN_X = -0.23;
+const WALL_MAX_X = 0.38;
+const WALL_MIN_Z = -0.30;
+const WALL_MAX_Z = 0.34;
 
 const ZERO_SCALE_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
+
+class SimpleStickBody {
+  constructor(pos, quat, linvel, angvel) {
+    this.pos = new THREE.Vector3(pos.x, pos.y, pos.z);
+    this.quat = new THREE.Quaternion(quat.x, quat.y, quat.z, quat.w).normalize();
+    this.lv = new THREE.Vector3(linvel.x, linvel.y, linvel.z);
+    this.av = new THREE.Vector3(angvel.x, angvel.y, angvel.z);
+    this._dq = new THREE.Quaternion();
+    this._axis = new THREE.Vector3();
+    this._upLocal = new THREE.Vector3();
+  }
+
+  step(dt) {
+    this.lv.y += GRAVITY * dt;
+    const linDamp = Math.exp(-0.42 * dt);
+    const angDamp = Math.exp(-0.58 * dt);
+    this.lv.multiplyScalar(linDamp);
+    this.av.multiplyScalar(angDamp);
+
+    this.pos.addScaledVector(this.lv, dt);
+
+    const wLen = this.av.length();
+    if (wLen > 1e-4) {
+      this._axis.copy(this.av).divideScalar(wLen);
+      this._dq.setFromAxisAngle(this._axis, wLen * dt);
+      this.quat.premultiply(this._dq).normalize();
+    }
+
+    // Desk plane collision + natural bounce, friction, and settling flatten impulse
+    if (this.pos.y < DESK_REST_Y) {
+      this.pos.y = DESK_REST_Y;
+      if (this.lv.y < 0) {
+        this.lv.y = -this.lv.y * 0.24;
+        if (Math.abs(this.lv.y) < 0.08) this.lv.y = 0;
+      }
+      this.lv.x *= 0.62;
+      this.lv.z *= 0.62;
+      this.av.multiplyScalar(0.55);
+
+      // Gentle torque pulling flat face toward desk normal
+      this._upLocal.set(0, 0, 1).applyQuaternion(this.quat);
+      const tiltSign = this._upLocal.y >= 0 ? 1 : -1;
+      const flatErr = Math.abs(this._upLocal.y);
+      if (flatErr < 0.99) {
+        const corr = new THREE.Vector3().crossVectors(this._upLocal, new THREE.Vector3(0, tiltSign, 0));
+        this.av.addScaledVector(corr, 6.5 * dt);
+      }
+    }
+
+    // Soft containment inside desk walls
+    if (this.pos.x < WALL_MIN_X) { this.pos.x = WALL_MIN_X; this.lv.x = Math.abs(this.lv.x) * 0.22; }
+    if (this.pos.x > WALL_MAX_X) { this.pos.x = WALL_MAX_X; this.lv.x = -Math.abs(this.lv.x) * 0.22; }
+    if (this.pos.z < WALL_MIN_Z) { this.pos.z = WALL_MIN_Z; this.lv.z = Math.abs(this.lv.z) * 0.22; }
+    if (this.pos.z > WALL_MAX_Z) { this.pos.z = WALL_MAX_Z; this.lv.z = -Math.abs(this.lv.z) * 0.22; }
+  }
+
+  translation() { return this.pos; }
+  rotation() { return this.quat; }
+  linvel() { return this.lv; }
+}
 
 export class FortunePhysics {
   constructor(sceneManager, soundEngine, sticksData, config) {
@@ -74,34 +139,7 @@ export class FortunePhysics {
   }
 
   async init() {
-    await RAPIER.init();
-    this.world = new RAPIER.World({ x: 0.0, y: -9.81, z: 0.0 });
-
-    const groundBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(2.2, 0.05, 1.8)
-        .setTranslation(0, -0.0478, 0)
-        .setFriction(0.65)
-        .setRestitution(0.16),
-      groundBody
-    );
-
-    const wallSpecs = [
-      { pos: [-0.25, 0.25, 0.0], half: [0.02, 0.35, 0.9] },
-      { pos: [0.40, 0.25, 0.0], half: [0.02, 0.35, 0.9] },
-      { pos: [0.08, 0.25, 0.36], half: [0.6, 0.35, 0.02] },
-      { pos: [0.08, 0.25, -0.32], half: [0.6, 0.35, 0.02] }
-    ];
-    for (const w of wallSpecs) {
-      this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(w.half[0], w.half[1], w.half[2])
-          .setTranslation(w.pos[0], w.pos[1], w.pos[2])
-          .setFriction(0.4)
-          .setRestitution(0.18),
-        groundBody
-      );
-    }
-
+    this.world = true;
     this.sm.initTubeInstancedSticks(this.sticksData.length);
 
     for (let i = 0; i < this.sticksData.length; i++) {
@@ -184,27 +222,7 @@ export class FortunePhysics {
   }
 
   _createDropBody(stick, pos, quat, linvel, angvel) {
-    if (stick.body) {
-      this.world.removeRigidBody(stick.body);
-      stick.body = null;
-    }
-    const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(pos.x, pos.y, pos.z)
-      .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
-      .setLinearDamping(0.42)
-      .setAngularDamping(0.58)
-      .setCcdEnabled(true);
-    const body = this.world.createRigidBody(bodyDesc);
-    this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(STICK_HALF_X, STICK_HALF_Y, STICK_HALF_Z)
-        .setDensity(0.68)
-        .setFriction(0.48)
-        .setRestitution(0.20),
-      body
-    );
-    body.setLinvel(linvel, true);
-    body.setAngvel(angvel, true);
-    stick.body = body;
+    stick.body = new SimpleStickBody(pos, quat, linvel, angvel);
   }
 
   startDrag() {
@@ -395,9 +413,9 @@ export class FortunePhysics {
     for (let idx = 0; idx < total; idx++) {
       const s = landed[idx];
       const rowX = (idx - (total - 1) * 0.5) * spacing;
-      const rowZ = 0.218 + (idx % 2 === 0 ? -0.008 : 0.008);
+      const rowZ = 0.212 + (idx % 2 === 0 ? -0.008 : 0.008);
       const yaw = (idx - (total - 1) * 0.5) * -0.035;
-      s.flipTargetPos.set(rowX, 0.0046, rowZ);
+      s.flipTargetPos.set(rowX, 0.0062, rowZ);
       // Red tip (-v / +Y local) points away from camera (-Z), StickFront (+Z local) faces UP (+Y)!
       s.flipEndQ.setFromEuler(new THREE.Euler(-Math.PI * 0.5, 0, yaw, 'XYZ'));
       if (s.flipT >= 1) {
@@ -412,12 +430,11 @@ export class FortunePhysics {
   _arrangeLandedStick(stick) {
     const pos = stick.body.translation();
     const rot = stick.body.rotation();
-    stick.flipBasePos.set(pos.x, Math.max(0.0046, pos.y), pos.z);
+    stick.flipBasePos.set(pos.x, Math.max(0.0062, pos.y), pos.z);
     stick.flipStartQ.set(rot.x, rot.y, rot.z, rot.w);
     stick.needsFlip = true;
     stick.flipT = 0;
 
-    this.world.removeRigidBody(stick.body);
     stick.body = null;
     this._rebalanceLandedLayout();
   }
@@ -587,7 +604,6 @@ export class FortunePhysics {
   }
 
   step(dt) {
-    if (!this.world) return;
     const clampedDt = Math.min(dt, 0.033);
 
     // 1. Smoothly spring-damp the cylinder
@@ -652,17 +668,38 @@ export class FortunePhysics {
       }
     }
 
-    // 4. Step Rapier3D only while sticks are actively falling
-    let hasActiveBody = false;
-    for (const s of this.sticks) {
-      if (s.body) {
-        hasActiveBody = true;
-        break;
+    // 4. Step analytical 3D rigid-body integrator only while sticks are falling
+    const fallingSticks = this.sticks.filter((s) => s.body);
+    if (fallingSticks.length > 0) {
+      const subSteps = 2;
+      const subDt = clampedDt / subSteps;
+      for (let step = 0; step < subSteps; step++) {
+        for (const s of fallingSticks) {
+          s.body.step(subDt);
+        }
+        // Simple XZ separation so falling sticks gently bump apart instead of overlapping
+        for (let i = 0; i < fallingSticks.length; i++) {
+          for (let j = i + 1; j < fallingSticks.length; j++) {
+            const a = fallingSticks[i].body;
+            const b = fallingSticks[j].body;
+            const dx = b.pos.x - a.pos.x;
+            const dz = b.pos.z - a.pos.z;
+            const dist = Math.hypot(dx, dz);
+            const minSep = 0.022;
+            if (dist > 1e-4 && dist < minSep && Math.abs(a.pos.y - b.pos.y) < 0.08) {
+              const push = (minSep - dist) * 0.5;
+              const nx = dx / dist;
+              const nz = dz / dist;
+              a.pos.x -= nx * push;
+              a.pos.z -= nz * push;
+              b.pos.x += nx * push;
+              b.pos.z += nz * push;
+              a.lv.x -= nx * 0.12;
+              b.lv.x += nx * 0.12;
+            }
+          }
+        }
       }
-    }
-    if (hasActiveBody) {
-      this.world.timestep = clampedDt;
-      this.world.step();
     }
 
     // 5. Update dropped/returning stick meshes
