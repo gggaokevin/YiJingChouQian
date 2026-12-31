@@ -312,21 +312,48 @@ export class SceneManager {
     }
   }
 
-  async loadAssets() {
-    const loadGLB = (url) =>
+  async loadAssets(onProgress = null) {
+    const progressMap = new Map();
+    const reportProgress = (url, ev) => {
+      if (!onProgress || !ev) return;
+      if (ev.lengthComputable && ev.total > 0) {
+        progressMap.set(url, { loaded: ev.loaded, total: ev.total });
+      }
+      let loadedSum = 0;
+      let totalSum = 0;
+      for (const item of progressMap.values()) {
+        loadedSum += item.loaded;
+        totalSum += item.total;
+      }
+      if (totalSum > 0) {
+        onProgress(Math.min(99, Math.round((loadedSum / totalSum) * 100)));
+      }
+    };
+
+    const loadGLB = (url, track = false) =>
       new Promise((resolve, reject) => {
-        this.loader.load(url, resolve, undefined, reject);
+        this.loader.load(
+          url,
+          (gltf) => {
+            if (track && progressMap.has(url)) {
+              const item = progressMap.get(url);
+              progressMap.set(url, { loaded: item.total, total: item.total });
+            }
+            resolve(gltf);
+          },
+          track ? (ev) => reportProgress(url, ev) : undefined,
+          reject
+        );
       });
 
-    const [envGltf, qtGltf, stickGltf, jbGltf, weightGltf] = await Promise.all([
-      loadGLB('./models/table_env.glb'),
-      loadGLB('./models/qiantong.glb'),
-      loadGLB('./models/stick.glb'),
-      loadGLB('./models/jiaobei.glb'),
-      loadGLB('./models/bagua_weight.glb').catch(() => null),
-      this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.jpg'),
-      this._loadStudioHDRI()
+    // Critical first-paint assets only (~10 MB total; secondary assets stream in background)
+    const [envGltf, qtGltf, stickGltf] = await Promise.all([
+      loadGLB('./models/table_env.glb', true),
+      loadGLB('./models/qiantong.glb', true),
+      loadGLB('./models/stick.glb', true),
+      this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.jpg')
     ]);
+    if (onProgress) onProgress(100);
 
     envGltf.scene.traverse((obj) => {
       if (obj.isMesh) {
@@ -361,29 +388,42 @@ export class SceneManager {
     });
     this.stickPartDefs = parts;
 
-    jbGltf.scene.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => this._boostMaterialTextures(m));
-      }
-    });
-    this.jiaobeiProtoScene = jbGltf.scene;
-
-    if (weightGltf && weightGltf.scene) {
-      weightGltf.scene.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => this._boostMaterialTextures(m));
-        }
-      });
-      this.baZiLetter.setWeightModel(weightGltf.scene);
-    }
-
     return { stickPartCount: parts.length };
+  }
+
+  async loadSecondaryAssets() {
+    const loadGLB = (url) =>
+      new Promise((resolve, reject) => {
+        this.loader.load(url, resolve, undefined, reject);
+      });
+
+    await Promise.allSettled([
+      loadGLB('./models/jiaobei.glb').then((jbGltf) => {
+        jbGltf.scene.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => this._boostMaterialTextures(m));
+          }
+        });
+        this.jiaobeiProtoScene = jbGltf.scene;
+      }),
+      loadGLB('./models/bagua_weight.glb').then((weightGltf) => {
+        if (weightGltf && weightGltf.scene) {
+          weightGltf.scene.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => this._boostMaterialTextures(m));
+            }
+          });
+          this.baZiLetter.setWeightModel(weightGltf.scene);
+        }
+      }),
+      this._loadStudioHDRI()
+    ]);
   }
 
   initTubeInstancedSticks(count) {

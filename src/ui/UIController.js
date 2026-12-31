@@ -103,7 +103,8 @@ export class UIController {
       jbLegend: document.getElementById('jb-legend'),
       btnJbRetry: document.getElementById('btn-jb-retry'),
       btnJbOpen: document.getElementById('btn-jb-open'),
-      loading: document.getElementById('loading-screen')
+      loading: document.getElementById('loading-screen'),
+      loadingText: document.querySelector('#loading-screen .loading-text')
     };
 
     this._bindEvents();
@@ -354,6 +355,12 @@ export class UIController {
     const w3 = Math.round(bar.offsetWidth - btnView.offsetLeft);
     if (w3 > 260) {
       document.documentElement.style.setProperty('--jb-toast-width', `${w3}px`);
+    }
+  }
+
+  setLoadingText(msg) {
+    if (this.el.loadingText) {
+      this.el.loadingText.textContent = msg;
     }
   }
 

@@ -302,14 +302,17 @@ async function bootstrap() {
     markActive();
   };
 
-  // Load 3D Blender assets & initialize physics + audio
-  await Promise.all([
-    sceneManager.loadAssets(),
-    sound.preload().catch(() => {})
-  ]);
+  // Load critical 3D assets first with live progress; stream secondary models, HDRI & audio non-blocking
+  await sceneManager.loadAssets((pct) => {
+    ui.setLoadingText(`正在陈设案头器物…… ${pct}%`);
+  });
+  ui.setLoadingText('正在陈设灵签与物理案台……');
   await physics.init();
   sceneManager.incenseRitual.restoreIfActive(JIAZI_STICKS);
   ui.hideLoading();
+
+  sceneManager.loadSecondaryAssets().catch(() => {});
+  sound.preload().catch(() => {});
 
   // Periodically refresh auto day/night lighting every minute
   setInterval(() => {
