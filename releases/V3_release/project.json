@@ -1,0 +1,93 @@
+{
+  "title": "易经抽签算命",
+  "description": "摇签筒求支易经灵签，掷筊问心，焚香祈福，还能在古笺上测算生辰八字、看白话详解，自带昼夜光影与农历时钟，闲暇解闷又治愈。",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "contentrating": "Everyone",
+  "ratingsex": "none",
+  "ratingviolence": "none",
+  "snapshotformat": -1,
+  "snapshotoverlay": "",
+  "version": 1,
+  "visibility": "public",
+  "workshopid": "3866682961",
+  "workshopurl": "steam://url/CommunityFilePage/3866682961",
+  "tags": [
+    "Relaxing",
+    "Abstract",
+    "Technology"
+  ],
+  "general": {
+    "properties": {
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0 0 0"
+      },
+      "safe_left_pct": {
+        "order": 1,
+        "text": "左侧图标安全区宽度 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "value": 25
+      },
+      "lighting_mode": {
+        "order": 2,
+        "text": "书房光影氛围",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "随本机时间自动昼夜",
+            "value": "auto"
+          },
+          {
+            "label": "书房日景（暖窗日光）",
+            "value": "day"
+          },
+          {
+            "label": "夜阑烛火（摇曳暖烛）",
+            "value": "night"
+          }
+        ]
+      },
+      "master_volume": {
+        "order": 3,
+        "text": "音效主音量 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 78
+      },
+      "enable_smoke": {
+        "order": 4,
+        "text": "香炉青烟与微尘",
+        "type": "bool",
+        "value": true
+      },
+      "idle_power_save": {
+        "order": 5,
+        "text": "闲置自动省电降帧",
+        "type": "bool",
+        "value": true
+      },
+      "abnormal_rate": {
+        "order": 6,
+        "text": "摇多/摇少异常概率 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "value": 20
+      },
+      "enable_jiaobei": {
+        "order": 7,
+        "text": "确认签运时开启「掷筊问神」",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}

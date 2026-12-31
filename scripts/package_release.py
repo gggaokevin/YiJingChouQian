@@ -71,9 +71,16 @@ def package_release(version: str = "V1_release") -> tuple[Path, Path]:
         assert src.is_file(), f"Missing {src}"
         shutil.copy2(src, out_dir / fname)
 
-    # 3. Copy runtime asset directories
-    for dname in ("assets", "env", "models", "textures"):
-        copy_tree(DIST_DIR / dname, out_dir / dname)
+    # 3. Copy runtime asset directories (V3: include offline draco/, skip unused studio.hdr & duplicate .jpg textures)
+    for dname in ("assets", "models", "draco"):
+        if (DIST_DIR / dname).is_dir():
+            copy_tree(DIST_DIR / dname, out_dir / dname)
+    tex_src = DIST_DIR / "textures"
+    tex_dst = out_dir / "textures"
+    tex_dst.mkdir(parents=True, exist_ok=True)
+    for tex_file in tex_src.iterdir():
+        if tex_file.is_file() and tex_file.suffix.lower() == ".webp":
+            shutil.copy2(tex_file, tex_dst / tex_file.name)
 
     # 4. Copy ONLY the 6 locked active audio tracks + filtered manifest.json
     src_audio_dir = DIST_DIR / "audio" / "audition"
@@ -102,8 +109,8 @@ def package_release(version: str = "V1_release") -> tuple[Path, Path]:
     assert proj.get("type") == "web", f"Unexpected project.json type: {proj.get('type')}"
     assert (out_dir / proj["file"]).is_file(), f"project.json file missing: {proj['file']}"
     assert (out_dir / proj["preview"]).is_file(), f"project.json preview missing: {proj['preview']}"
-    assert (out_dir / "env" / "studio.hdr").is_file(), "Missing env/studio.hdr"
-    assert (out_dir / "textures" / "bamboo_stick_diff.jpg").is_file(), "Missing textures/bamboo_stick_diff.jpg"
+    assert (out_dir / "textures" / "bamboo_stick_diff.webp").is_file(), "Missing textures/bamboo_stick_diff.webp"
+    assert (out_dir / "draco" / "draco_decoder.wasm").is_file(), "Missing draco/draco_decoder.wasm"
     for model in REQUIRED_MODELS:
         assert (out_dir / "models" / model).is_file(), f"Missing models/{model}"
     assert not (out_dir / "audio-picker.html").exists(), "audio-picker.html should not be packaged"

@@ -28,7 +28,7 @@ export class StickTextureFactory {
     this.sharedRedTailMap = null;
   }
 
-  async loadBaseBambooImage(url = './textures/bamboo_stick_diff.jpg') {
+  async loadBaseBambooImage(url = './textures/bamboo_stick_diff.webp') {
     const texLoader = new this.THREE.TextureLoader();
     const loadTex = (path, isColor = false) =>
       new Promise((resolve) => {
@@ -62,9 +62,9 @@ export class StickTextureFactory {
 
     const [img, nMap, rMap, rtMap] = await Promise.all([
       imgPromise,
-      this.sharedNormalMap ? Promise.resolve(this.sharedNormalMap) : loadTex('./textures/bamboo_stick_normal.jpg', false),
-      this.sharedRoughnessMap ? Promise.resolve(this.sharedRoughnessMap) : loadTex('./textures/bamboo_stick_rough.jpg', false),
-      this.sharedRedTailMap ? Promise.resolve(this.sharedRedTailMap) : loadTex('./textures/bamboo_redtail_diff.jpg', true)
+      this.sharedNormalMap ? Promise.resolve(this.sharedNormalMap) : loadTex('./textures/bamboo_stick_normal.webp', false),
+      this.sharedRoughnessMap ? Promise.resolve(this.sharedRoughnessMap) : loadTex('./textures/bamboo_stick_rough.webp', false),
+      this.sharedRedTailMap ? Promise.resolve(this.sharedRedTailMap) : loadTex('./textures/bamboo_redtail_diff.webp', true)
     ]);
     this.sharedNormalMap = nMap;
     this.sharedRoughnessMap = rMap;
