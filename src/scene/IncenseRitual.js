@@ -48,6 +48,9 @@ export class IncenseRitual {
     this.emberMats = [];
     this.charMats = [];
     this._warmupSlot = null;
+    this._sharedCharGeo = null;
+    this._sharedSlotFlameGeo = null;
+    this._sharedBurnTipGeos = [];
 
     // Permanent shared ember light so NUM_POINT_LIGHTS never changes at runtime (prevents full-scene shader recompile!)
     this.emberLight = new THREE.PointLight('#ff5e18', 0.0, 0.52, 2.0);
@@ -82,14 +85,21 @@ export class IncenseRitual {
 
   _createFlameMesh(radius, height, seed = 1.0, isCore = false, targetArray = this.slotFlameMats) {
     const { THREE } = this;
-    const pts = [];
-    const steps = 18;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const r = Math.max(0.0001, radius * Math.sin(Math.pow(t, 0.56) * Math.PI) * (1.0 - t * 0.35));
-      pts.push(new THREE.Vector2(r, t * height));
+    const isSharedSlotFlame = targetArray === this.slotFlameMats;
+    let geo;
+    if (isSharedSlotFlame && this._sharedSlotFlameGeo) {
+      geo = this._sharedSlotFlameGeo;
+    } else {
+      const pts = [];
+      const steps = 18;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const r = Math.max(0.0001, radius * Math.sin(Math.pow(t, 0.56) * Math.PI) * (1.0 - t * 0.35));
+        pts.push(new THREE.Vector2(r, t * height));
+      }
+      geo = new THREE.LatheGeometry(pts, 24);
+      if (isSharedSlotFlame) this._sharedSlotFlameGeo = geo;
     }
-    const geo = new THREE.LatheGeometry(pts, 24);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -167,27 +177,31 @@ export class IncenseRitual {
 
   _createBurnTipMesh(slotIndex = 0) {
     const { THREE } = this;
-    // Craggy irregular crumbly ash-and-coal tip geometry matching flat bamboo stick cross-section
+    // Craggy irregular crumbly ash-and-coal tip geometry matching flat bamboo stick cross-section (cached per slot)
     const tipH = 0.019;
-    const geo = new THREE.CylinderGeometry(0.0038, 0.0074, tipH, 20, 14, false);
-    const pos = geo.attributes.position;
     const seed = 2.7 + slotIndex * 4.1;
-    for (let i = 0; i < pos.count; i++) {
-      let x = pos.getX(i);
-      let y = pos.getY(i);
-      let z = pos.getZ(i) * 0.34; // flatten to bamboo stick thickness
-      const h01 = (y + tipH * 0.5) / tipH;
-      const n1 = Math.sin(x * 780 + y * 540 + seed) * Math.cos(z * 620 + y * 410 - seed);
-      const n2 = Math.sin(x * 1350 - y * 920 + seed * 1.7);
-      const crag = (0.10 + 0.16 * h01) * (n1 * 0.65 + n2 * 0.35);
-      x *= 1.0 + crag;
-      z *= 1.0 + crag * 1.15;
-      if (h01 > 0.92) {
-        y += 0.0012 * n1;
+    let geo = this._sharedBurnTipGeos[slotIndex];
+    if (!geo) {
+      geo = new THREE.CylinderGeometry(0.0038, 0.0074, tipH, 20, 14, false);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i);
+        let y = pos.getY(i);
+        let z = pos.getZ(i) * 0.34; // flatten to bamboo stick thickness
+        const h01 = (y + tipH * 0.5) / tipH;
+        const n1 = Math.sin(x * 780 + y * 540 + seed) * Math.cos(z * 620 + y * 410 - seed);
+        const n2 = Math.sin(x * 1350 - y * 920 + seed * 1.7);
+        const crag = (0.10 + 0.16 * h01) * (n1 * 0.65 + n2 * 0.35);
+        x *= 1.0 + crag;
+        z *= 1.0 + crag * 1.15;
+        if (h01 > 0.92) {
+          y += 0.0012 * n1;
+        }
+        pos.setXYZ(i, x, y, z);
       }
-      pos.setXYZ(i, x, y, z);
+      geo.computeVertexNormals();
+      this._sharedBurnTipGeos[slotIndex] = geo;
     }
-    geo.computeVertexNormals();
 
     const mat = new THREE.ShaderMaterial({
       uniforms: {
@@ -267,7 +281,10 @@ export class IncenseRitual {
 
   _createWavyCharCollar(slotIndex = 0) {
     const { THREE } = this;
-    const geo = new THREE.BoxGeometry(0.0156, 0.024, 0.0039);
+    if (!this._sharedCharGeo) {
+      this._sharedCharGeo = new THREE.BoxGeometry(0.0156, 0.024, 0.0039);
+    }
+    const geo = this._sharedCharGeo;
     const seed = 1.4 + slotIndex * 3.1;
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -489,23 +506,35 @@ export class IncenseRitual {
 
   prepareWarmup(sampleStickData) {
     if (!sampleStickData || this._warmupSlot) return;
+    // Full-scale in-frustum placement right at the censer while the loading overlay is opaque so ANGLE/D3D11
+    // compiles real fragment PSOs, clipped PBR + clipped shadow-depth shaders, and smoke/spark shaders.
     const slot = this._buildSlotVisual(
       sampleStickData,
       SLOT_CONFIGS[0],
-      new this.THREE.Vector3(0, 0.08, 0.12),
+      new this.THREE.Vector3(CENSER_ASH_POS.x, CENSER_ASH_POS.y + 0.02, CENSER_ASH_POS.z),
       new this.THREE.Quaternion(),
       0
     );
-    slot.root.scale.setScalar(0.0001);
+    slot.root.scale.set(1, 1, 1);
     slot.ember.visible = true;
     slot.charCollar.visible = true;
     slot.flame.visible = true;
+    slot.flame.material.uniforms.uIntensity.value = 0.9;
     slot.glowSprite.visible = true;
     this._warmupSlot = slot;
 
     this.matchGroup.visible = true;
-    this.matchGroup.position.set(0, 0.08, 0.12);
-    this.matchGroup.scale.setScalar(0.0001);
+    this.matchGroup.position.set(CENSER_ASH_POS.x, CENSER_ASH_POS.y + 0.16, CENSER_ASH_POS.z);
+    this.matchGroup.scale.set(1, 1, 1);
+    this.matchLight.position.set(CENSER_ASH_POS.x, CENSER_ASH_POS.y + 0.18, CENSER_ASH_POS.z);
+    this.matchLight.intensity = 1.5;
+    this.emberLight.intensity = 0.35;
+
+    const p = new this.THREE.Vector3(CENSER_ASH_POS.x, CENSER_ASH_POS.y + 0.15, CENSER_ASH_POS.z);
+    this.smoke.setEmitters([p, p, p], [true, true, true]);
+    const spArr = this.sparkMat.uniforms.uOrigins.value;
+    for (let i = 0; i < 3; i++) spArr[i].copy(p);
+    this.sparkMat.uniforms.uActives.value = [1.0, 1.0, 1.0];
   }
 
   cleanupWarmup() {
@@ -522,6 +551,7 @@ export class IncenseRitual {
     this.matchGroup.scale.set(1, 1, 1);
     this.matchLight.intensity = 0;
     this.emberLight.intensity = 0;
+    this.sparkMat.uniforms.uActives.value = [0.0, 0.0, 0.0];
     this.phase = 'idle';
     this.burnData = null;
     this.smoke.resetDefaultEmitter();

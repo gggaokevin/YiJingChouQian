@@ -736,6 +736,11 @@ export class SceneManager {
   }
 
   warmupGpu(sampleStickData = null) {
+    // Position camera FIRST so warmup meshes are inside the actual view & shadow frustums (not culled behind 0,0,0 -> -Z!)
+    this.camera.position.copy(this.curCamPos);
+    this.camera.lookAt(this.curCamTarget);
+    this.camera.updateMatrixWorld(true);
+
     let sampleStick = null;
     let prevStickVis = false;
     let prevStickPos = null;
@@ -750,7 +755,7 @@ export class SceneManager {
       prevStickScale = sampleStick.scale.clone();
       sampleStick.visible = true;
       sampleStick.position.set(0, 0.08, 0.12);
-      sampleStick.scale.setScalar(0.0001);
+      sampleStick.scale.set(1, 1, 1);
       if (sampleStick.userData && sampleStick.userData.particles) {
         prevParticlesVis = sampleStick.userData.particles.visible;
         prevParticlesOp = sampleStick.userData.particleMat.uniforms.uOpacity.value;
@@ -768,8 +773,8 @@ export class SceneManager {
       prevJbPos = jbSample.position.clone();
       prevJbScale = jbSample.scale.clone();
       jbSample.visible = true;
-      jbSample.position.set(0, 0.08, 0.12);
-      jbSample.scale.setScalar(0.0001);
+      jbSample.position.set(0.18, 0.04, 0.15);
+      jbSample.scale.set(1, 1, 1);
     }
 
     if (sampleStickData && this.incenseRitual) {
@@ -778,6 +783,8 @@ export class SceneManager {
 
     this.renderer.compile(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
+    const gl = this.renderer.getContext();
+    if (gl && typeof gl.finish === 'function') gl.finish();
 
     if (this.incenseRitual) {
       this.incenseRitual.cleanupWarmup();
