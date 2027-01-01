@@ -504,6 +504,9 @@ export class FortunePhysics {
   tossJiaobei(onComplete) {
     this.jiaobeiTossCount += 1;
     if (this.jiaobeiMeshes.length < 2) {
+      this.jiaobeiMeshes = this.sm.createJiaobeiPair();
+    }
+    if (this.jiaobeiMeshes.length < 2) {
       this.jiaobeiHolyStreak += 1;
       onComplete({
         key: 'sheng',
@@ -562,13 +565,6 @@ export class FortunePhysics {
         isHoly: false,
         faces: [1, 1]
       };
-    }
-    if (this.jiaobeiMeshes.length < 2) {
-      this.jiaobeiMeshes = this.sm.createJiaobeiPair();
-    }
-    if (this.jiaobeiMeshes.length < 2) {
-      if (onComplete) onComplete(res);
-      return;
     }
     for (let i = 0; i < 2; i++) this.jiaobeiMeshes[i].visible = true;
     this.jiaobeiAnim = { t: 0, dur: 0.95, res, onComplete };

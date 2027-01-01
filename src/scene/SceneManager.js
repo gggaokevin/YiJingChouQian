@@ -366,11 +366,12 @@ export class SceneManager {
         );
       });
 
-    // Critical first-paint assets only (~1.1 MB total with Draco + WebP; secondary assets stream in background)
-    const [envGltf, qtGltf, stickGltf] = await Promise.all([
+    // Critical first-paint assets only (~1.15 MB total with Draco + WebP; secondary assets stream in background)
+    const [envGltf, qtGltf, stickGltf, jbGltf] = await Promise.all([
       loadGLB('./models/table_env.glb', true),
       loadGLB('./models/qiantong.glb', true),
       loadGLB('./models/stick.glb', true),
+      loadGLB('./models/jiaobei.glb', true),
       this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.webp')
     ]);
     if (onProgress) onProgress(100);
@@ -410,6 +411,16 @@ export class SceneManager {
     });
     this.stickPartDefs = parts;
 
+    jbGltf.scene.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => this._boostMaterialTextures(m));
+      }
+    });
+    this.jiaobeiProtoScene = jbGltf.scene;
+
     return { stickPartCount: parts.length };
   }
 
@@ -420,17 +431,6 @@ export class SceneManager {
       });
 
     await Promise.allSettled([
-      loadGLB('./models/jiaobei.glb').then((jbGltf) => {
-        jbGltf.scene.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => this._boostMaterialTextures(m));
-          }
-        });
-        this.jiaobeiProtoScene = jbGltf.scene;
-      }),
       loadGLB('./models/bagua_weight.glb').then((weightGltf) => {
         if (weightGltf && weightGltf.scene) {
           weightGltf.scene.traverse((obj) => {
