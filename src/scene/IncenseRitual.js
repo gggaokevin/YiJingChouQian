@@ -43,9 +43,20 @@ export class IncenseRitual {
     this.flickerTime = 0;
 
     this.glowTex = this._createGlowTexture();
-    this.flameMats = [];
+    this.matchFlameMats = [];
+    this.slotFlameMats = [];
     this.emberMats = [];
     this.charMats = [];
+    this._warmupSlot = null;
+
+    // Permanent shared ember light so NUM_POINT_LIGHTS never changes at runtime (prevents full-scene shader recompile!)
+    this.emberLight = new THREE.PointLight('#ff5e18', 0.0, 0.52, 2.0);
+    this.emberLight.position.set(
+      CENSER_ASH_POS.x,
+      CENSER_ASH_POS.y + PLANTED_VISIBLE_START + 0.014,
+      CENSER_ASH_POS.z + 0.012
+    );
+    this.group.add(this.emberLight);
 
     this._buildMatchstick();
     this._buildSparks();
@@ -69,7 +80,7 @@ export class IncenseRitual {
     return tex;
   }
 
-  _createFlameMesh(radius, height, seed = 1.0, isCore = false) {
+  _createFlameMesh(radius, height, seed = 1.0, isCore = false, targetArray = this.slotFlameMats) {
     const { THREE } = this;
     const pts = [];
     const steps = 18;
@@ -150,7 +161,7 @@ export class IncenseRitual {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 10;
-    this.flameMats.push(mat);
+    targetArray.push(mat);
     return mesh;
   }
 
@@ -341,11 +352,11 @@ export class IncenseRitual {
     );
     g.add(head);
 
-    const flameOuter = this._createFlameMesh(0.0085, 0.036, 1.3, false);
+    const flameOuter = this._createFlameMesh(0.0085, 0.036, 1.3, false, this.matchFlameMats);
     flameOuter.position.set(0, 0.001, 0);
     g.add(flameOuter);
 
-    const flameInner = this._createFlameMesh(0.0042, 0.020, 2.7, true);
+    const flameInner = this._createFlameMesh(0.0042, 0.020, 2.7, true, this.matchFlameMats);
     flameInner.position.set(0, 0.002, 0);
     g.add(flameInner);
 
@@ -353,9 +364,10 @@ export class IncenseRitual {
     glow.position.set(0, 0.016, 0);
     g.add(glow);
 
-    const light = new THREE.PointLight('#ff9a38', 2.0, 1.0, 1.8);
+    // Attached directly to this.group (NOT matchGroup) so toggling matchGroup.visible never changes NUM_POINT_LIGHTS
+    const light = new THREE.PointLight('#ff9a38', 0.0, 1.0, 1.8);
     light.position.set(0, 0.022, 0);
-    g.add(light);
+    this.group.add(light);
 
     this.matchGroup = g;
     this.matchFlameOuter = flameOuter;
@@ -466,8 +478,53 @@ export class IncenseRitual {
       if (slot.root) this.group.remove(slot.root);
     }
     this.stickSlots = [];
+    this.slotFlameMats = [];
+    this.emberMats = [];
+    this.charMats = [];
     this.matchGroup.visible = false;
+    this.matchLight.intensity = 0;
+    this.emberLight.intensity = 0;
     this.sparkMat.uniforms.uActives.value = [0.0, 0.0, 0.0];
+  }
+
+  prepareWarmup(sampleStickData) {
+    if (!sampleStickData || this._warmupSlot) return;
+    const slot = this._buildSlotVisual(
+      sampleStickData,
+      SLOT_CONFIGS[0],
+      new this.THREE.Vector3(0, 0.08, 0.12),
+      new this.THREE.Quaternion(),
+      0
+    );
+    slot.root.scale.setScalar(0.0001);
+    slot.ember.visible = true;
+    slot.charCollar.visible = true;
+    slot.flame.visible = true;
+    slot.glowSprite.visible = true;
+    this._warmupSlot = slot;
+
+    this.matchGroup.visible = true;
+    this.matchGroup.position.set(0, 0.08, 0.12);
+    this.matchGroup.scale.setScalar(0.0001);
+  }
+
+  cleanupWarmup() {
+    if (this._warmupSlot) {
+      this.group.remove(this._warmupSlot.root);
+      this._warmupSlot = null;
+    }
+    this.slotFlameMats = [];
+    this.emberMats = [];
+    this.charMats = [];
+    this.stickSlots = [];
+    this.matchGroup.visible = false;
+    this.matchGroup.position.set(0, 0, 0);
+    this.matchGroup.scale.set(1, 1, 1);
+    this.matchLight.intensity = 0;
+    this.emberLight.intensity = 0;
+    this.phase = 'idle';
+    this.burnData = null;
+    this.smoke.resetDefaultEmitter();
   }
 
   _buildSlotVisual(stickData, slotCfg, startPos, startQuat, slotIndex = 0) {
@@ -485,7 +542,7 @@ export class IncenseRitual {
     root.add(charCollar);
 
     // Transient brief ignition flame (flares for ~2s on match contact, then extinguishes into smoldering coal!)
-    const flame = this._createFlameMesh(0.0042, 0.020, 3.1 + slotIndex * 1.9, false);
+    const flame = this._createFlameMesh(0.0042, 0.020, 3.1 + slotIndex * 1.9, false, this.slotFlameMats);
     flame.position.set(0, STICK_FULL_HEIGHT * 0.5 + 0.008, 0);
     flame.visible = false;
     root.add(flame);
@@ -495,10 +552,6 @@ export class IncenseRitual {
     glowSprite.position.set(0, STICK_FULL_HEIGHT * 0.5 + 0.008, 0.003);
     glowSprite.visible = false;
     root.add(glowSprite);
-
-    const emberLight = new THREE.PointLight('#ff5e18', 0.0, 0.42, 2.0);
-    emberLight.position.set(0, STICK_FULL_HEIGHT * 0.5 + 0.012, 0.012);
-    root.add(emberLight);
 
     const endQuat = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(slotCfg.tiltX, 0, slotCfg.tiltZ, 'XYZ')
@@ -521,7 +574,6 @@ export class IncenseRitual {
       charCollar,
       flame,
       glowSprite,
-      emberLight,
       basePos,
       endQuat,
       startPos: startPos.clone(),
@@ -617,7 +669,8 @@ export class IncenseRitual {
     if (this.phase === 'idle') return;
     this.flickerTime += dt;
 
-    for (const fm of this.flameMats) fm.uniforms.uTime.value = this.flickerTime;
+    for (const fm of this.matchFlameMats) fm.uniforms.uTime.value = this.flickerTime;
+    for (const fm of this.slotFlameMats) fm.uniforms.uTime.value = this.flickerTime;
     for (const em of this.emberMats) em.uniforms.uTime.value = this.flickerTime;
     this.sparkMat.uniforms.uTime.value = this.flickerTime;
 
@@ -673,8 +726,15 @@ export class IncenseRitual {
         this.matchGroup.position.lerpVectors(tips[2], exitPos, u * u);
       } else {
         this.matchGroup.visible = false;
+        this.matchLight.intensity = 0;
         this.phase = 'burning';
       }
+      this.matchLight.position.set(
+        this.matchGroup.position.x,
+        this.matchGroup.position.y + 0.022,
+        this.matchGroup.position.z
+      );
+      if (!this.matchGroup.visible) this.matchLight.intensity = 0;
       this.matchGroup.rotation.set(0.32, -0.58, 0.14);
       this._pulseEmbers();
       this._syncSmokeAndSparkEmitters();
@@ -693,8 +753,9 @@ export class IncenseRitual {
           slot.ember.visible = false;
           slot.flame.visible = false;
           slot.glowSprite.visible = false;
-          slot.emberLight.intensity = 0;
         }
+        this.emberLight.intensity = 0;
+        this.matchLight.intensity = 0;
         this.sparkMat.uniforms.uActives.value = [0.0, 0.0, 0.0];
         this.smoke.resetDefaultEmitter();
         this.burnData = null;
@@ -715,7 +776,6 @@ export class IncenseRitual {
     slot.charCollar.visible = true;
     slot.flame.visible = true;
     slot.glowSprite.visible = true;
-    slot.emberLight.intensity = 0.42;
     if (this.sound && !slot.litSfxPlayed) {
       slot.litSfxPlayed = true;
       this.sound.playPick(0.38, 0.45);
@@ -723,9 +783,13 @@ export class IncenseRitual {
   }
 
   _pulseEmbers() {
+    let litCount = 0;
+    const avgPos = new this.THREE.Vector3();
     for (let i = 0; i < this.stickSlots.length; i++) {
       const slot = this.stickSlots[i];
       if (!slot.lit) continue;
+      litCount += 1;
+      avgPos.add(this._getEmberWorldPos(slot));
 
       const sinceLit = this.flickerTime - slot.litAt;
       // Transient ignition flame flares softly then dies down into pure smoldering coal!
@@ -740,9 +804,16 @@ export class IncenseRitual {
       }
 
       const p = 0.80 + 0.20 * Math.sin(this.flickerTime * 3.1 + i * 2.1) + 0.09 * Math.cos(this.flickerTime * 7.8 + i);
-      slot.emberLight.intensity = 0.32 * p;
       slot.glowSprite.material.opacity = 0.34 * p;
       slot.glowSprite.scale.set(0.024 * (0.94 + 0.10 * p), 0.024 * (0.94 + 0.10 * p), 1);
+    }
+    if (litCount > 0) {
+      avgPos.multiplyScalar(1 / litCount);
+      this.emberLight.position.set(avgPos.x, avgPos.y + 0.004, avgPos.z + 0.012);
+      const p = 0.80 + 0.20 * Math.sin(this.flickerTime * 3.1) + 0.09 * Math.cos(this.flickerTime * 7.8);
+      this.emberLight.intensity = 0.38 * (litCount / 3) * p;
+    } else {
+      this.emberLight.intensity = 0;
     }
   }
 }

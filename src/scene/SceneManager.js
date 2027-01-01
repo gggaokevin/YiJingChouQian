@@ -772,8 +772,16 @@ export class SceneManager {
       jbSample.scale.setScalar(0.0001);
     }
 
+    if (sampleStickData && this.incenseRitual) {
+      this.incenseRitual.prepareWarmup(sampleStickData);
+    }
+
     this.renderer.compile(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
+
+    if (this.incenseRitual) {
+      this.incenseRitual.cleanupWarmup();
+    }
 
     if (sampleStick) {
       sampleStick.visible = false;
@@ -794,12 +802,47 @@ export class SceneManager {
     this.render();
   }
 
+  _ensureBurningStickSharedResources() {
+    const { normalMap, roughnessMap, redTailMap } = this.stickTextures.getSharedPBRMaps();
+    if (!this._ashClipPlane) {
+      // Clip the stick cleanly at the censer ash surface so it never pokes through the bottom of the bronze tripod
+      this._ashClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.068);
+    }
+    if (!this._sharedBurningRedTailMat) {
+      this._sharedBurningRedTailMat = new THREE.MeshPhysicalMaterial({
+        map: redTailMap || null,
+        color: new THREE.Color(redTailMap ? '#ffffff' : '#7b1911'),
+        normalMap: normalMap || null,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: roughnessMap || null,
+        roughness: roughnessMap ? 0.62 : 0.38,
+        metalness: 0.04,
+        clearcoat: 0.52,
+        clearcoatRoughness: 0.24,
+        clippingPlanes: [this._ashClipPlane]
+      });
+    }
+    if (!this._sharedBurningBackMat) {
+      const backPart = this.stickPartDefs.find(
+        (p) => !(p.name && p.name.includes('StickFront')) && !(p.name && p.name.includes('RedTail'))
+      );
+      const srcMat = backPart ? (Array.isArray(backPart.material) ? backPart.material[0] : backPart.material) : null;
+      this._sharedBurningBackMat = srcMat
+        ? srcMat.clone()
+        : new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#cbb288'),
+            roughness: 0.48,
+            metalness: 0.02
+          });
+      this._sharedBurningBackMat.clippingPlanes = [this._ashClipPlane];
+    }
+  }
+
   createBurningStickVisual(stickData) {
+    this._ensureBurningStickSharedResources();
     const group = new THREE.Group();
     const { map, bumpMap } = this.stickTextures.getTextures(stickData);
-    const { normalMap, roughnessMap, redTailMap } = this.stickTextures.getSharedPBRMaps();
-    // Clip the stick cleanly at the censer ash surface so it never pokes through the bottom of the bronze tripod
-    const ashClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.068);
+    const { normalMap, roughnessMap } = this.stickTextures.getSharedPBRMaps();
     for (const part of this.stickPartDefs) {
       const isFront = part.name && part.name.includes('StickFront');
       const isRedTail = part.name && part.name.includes('RedTail');
@@ -814,29 +857,12 @@ export class SceneManager {
           roughnessMap: roughnessMap || null,
           roughness: roughnessMap ? 0.96 : 0.48,
           metalness: 0.02,
-          clippingPlanes: [ashClip]
+          clippingPlanes: [this._ashClipPlane]
         });
       } else if (isRedTail) {
-        mat = new THREE.MeshPhysicalMaterial({
-          map: redTailMap || null,
-          color: new THREE.Color(redTailMap ? '#ffffff' : '#7b1911'),
-          normalMap: normalMap || null,
-          normalScale: new THREE.Vector2(0.85, 0.85),
-          roughnessMap: roughnessMap || null,
-          roughness: roughnessMap ? 0.62 : 0.38,
-          metalness: 0.04,
-          clearcoat: 0.52,
-          clearcoatRoughness: 0.24,
-          clippingPlanes: [ashClip]
-        });
+        mat = this._sharedBurningRedTailMat;
       } else {
-        const srcMat = Array.isArray(part.material) ? part.material[0] : part.material;
-        mat = srcMat ? srcMat.clone() : new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#cbb288'),
-          roughness: 0.48,
-          metalness: 0.02
-        });
-        mat.clippingPlanes = [ashClip];
+        mat = this._sharedBurningBackMat;
       }
       const mesh = new THREE.Mesh(part.geometry, mat);
       mesh.castShadow = true;
