@@ -366,12 +366,13 @@ export class SceneManager {
         );
       });
 
-    // Critical first-paint assets only (~1.15 MB total with Draco + WebP; secondary assets stream in background)
-    const [envGltf, qtGltf, stickGltf, jbGltf] = await Promise.all([
+    // Critical first-paint assets (all 5 lightweight Draco+WebP GLBs ~1.25 MB total so nothing decodes during first shake)
+    const [envGltf, qtGltf, stickGltf, jbGltf, weightGltf] = await Promise.all([
       loadGLB('./models/table_env.glb', true),
       loadGLB('./models/qiantong.glb', true),
       loadGLB('./models/stick.glb', true),
       loadGLB('./models/jiaobei.glb', true),
+      loadGLB('./models/bagua_weight.glb', true),
       this.stickTextures.loadBaseBambooImage('./textures/bamboo_stick_diff.webp')
     ]);
     if (onProgress) onProgress(100);
@@ -421,30 +422,24 @@ export class SceneManager {
     });
     this.jiaobeiProtoScene = jbGltf.scene;
 
+    if (weightGltf && weightGltf.scene) {
+      weightGltf.scene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => this._boostMaterialTextures(m));
+        }
+      });
+      this.baZiLetter.setWeightModel(weightGltf.scene);
+    }
+
     return { stickPartCount: parts.length };
   }
 
   async loadSecondaryAssets() {
-    const loadGLB = (url) =>
-      new Promise((resolve, reject) => {
-        this.loader.load(url, resolve, undefined, reject);
-      });
-
-    await Promise.allSettled([
-      loadGLB('./models/bagua_weight.glb').then((weightGltf) => {
-        if (weightGltf && weightGltf.scene) {
-          weightGltf.scene.traverse((obj) => {
-            if (obj.isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              mats.forEach((m) => this._boostMaterialTextures(m));
-            }
-          });
-          this.baZiLetter.setWeightModel(weightGltf.scene);
-        }
-      })
-    ]);
+    // All secondary GLBs (jiaobei.glb, bagua_weight.glb) are now loaded upfront in loadAssets()
+    // to prevent Draco/WebP decoding and shader compiles during the first shake.
   }
 
   initTubeInstancedSticks(count) {
@@ -519,6 +514,105 @@ export class SceneManager {
     }
   }
 
+  _ensureDetailedStickSharedResources() {
+    const { normalMap, roughnessMap, redTailMap } = this.stickTextures.getSharedPBRMaps();
+    if (!this._sharedDetailedRedTailMat) {
+      this._sharedDetailedRedTailMat = new THREE.MeshPhysicalMaterial({
+        map: redTailMap || null,
+        color: new THREE.Color(redTailMap ? '#ffffff' : '#7b1911'),
+        normalMap: normalMap || null,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: roughnessMap || null,
+        roughness: roughnessMap ? 0.62 : 0.38,
+        metalness: 0.04,
+        clearcoat: 0.52,
+        clearcoatRoughness: 0.24
+      });
+    }
+    if (!this._sharedDetailedBackMat) {
+      const backPart = this.stickPartDefs.find(
+        (p) => !(p.name && p.name.includes('StickFront')) && !(p.name && p.name.includes('RedTail'))
+      );
+      const srcMat = backPart ? (Array.isArray(backPart.material) ? backPart.material[0] : backPart.material) : null;
+      this._sharedDetailedBackMat = srcMat
+        ? srcMat.clone()
+        : new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#cbb288'),
+            roughness: 0.48,
+            metalness: 0.02
+          });
+      this._boostMaterialTextures(this._sharedDetailedBackMat);
+    }
+    if (!this._sharedOutlineGeo) {
+      // Ultra-fine dense flowing golden dashed dust outline strictly OUTSIDE the stick silhouette
+      const margin = 0.0028;
+      const hw = 0.0076 + margin;
+      const yTop = 0.1275 + margin;
+      const yShoulder = -0.1275 + 0.036;
+      const yTip = -0.1275 - margin - 0.0010;
+
+      const outlineVerts = [
+        [-hw, yShoulder],
+        [-hw, yTop],
+        [hw, yTop],
+        [hw, yShoulder],
+        [0.0, yTip],
+        [-hw, yShoulder]
+      ];
+
+      const segLengths = [];
+      let totalLen = 0;
+      for (let i = 0; i < outlineVerts.length - 1; i++) {
+        const dx = outlineVerts[i + 1][0] - outlineVerts[i][0];
+        const dy = outlineVerts[i + 1][1] - outlineVerts[i][1];
+        const l = Math.hypot(dx, dy);
+        segLengths.push(l);
+        totalLen += l;
+      }
+
+      const pCount = 240;
+      const pPos = new Float32Array(pCount * 3);
+      const pNormal = new Float32Array(pCount * 2);
+      const pOrder = new Float32Array(pCount);
+      const pSize = new Float32Array(pCount);
+
+      for (let i = 0; i < pCount; i++) {
+        const u = i / pCount;
+        let dist = u * totalLen;
+        let segIdx = 0;
+        while (segIdx < segLengths.length - 1 && dist > segLengths[segIdx]) {
+          dist -= segLengths[segIdx];
+          segIdx++;
+        }
+        const a = outlineVerts[segIdx];
+        const b = outlineVerts[segIdx + 1];
+        const t = segLengths[segIdx] > 0 ? dist / segLengths[segIdx] : 0;
+        const px = a[0] + (b[0] - a[0]) * t;
+        const py = a[1] + (b[1] - a[1]) * t;
+        const edx = b[0] - a[0];
+        const edy = b[1] - a[1];
+        const elen = Math.hypot(edx, edy) || 1;
+        const nx = -edy / elen;
+        const ny = edx / elen;
+
+        pPos[i * 3 + 0] = px;
+        pPos[i * 3 + 1] = py;
+        pPos[i * 3 + 2] = 0.0022;
+        pNormal[i * 2 + 0] = nx;
+        pNormal[i * 2 + 1] = ny;
+        pOrder[i] = u;
+        pSize[i] = 3.2 + (i % 3) * 0.9; // ultra-fine delicate dust points
+      }
+
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute('aNormal', new THREE.BufferAttribute(pNormal, 2));
+      pGeo.setAttribute('aOrder', new THREE.BufferAttribute(pOrder, 1));
+      pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1));
+      this._sharedOutlineGeo = pGeo;
+    }
+  }
+
   getOrCreateDetailedStick(stickData) {
     if (this.detailedStickCache.has(stickData.id)) {
       const g = this.detailedStickCache.get(stickData.id);
@@ -526,9 +620,10 @@ export class SceneManager {
       return g;
     }
 
+    this._ensureDetailedStickSharedResources();
     const group = new THREE.Group();
     const { map, bumpMap } = this.stickTextures.getTextures(stickData);
-    const { normalMap, roughnessMap, redTailMap } = this.stickTextures.getSharedPBRMaps();
+    const { normalMap, roughnessMap } = this.stickTextures.getSharedPBRMaps();
     const frontMats = [];
 
     for (const part of this.stickPartDefs) {
@@ -550,25 +645,9 @@ export class SceneManager {
         });
         frontMats.push(mat);
       } else if (isRedTail) {
-        mat = new THREE.MeshPhysicalMaterial({
-          map: redTailMap || null,
-          color: new THREE.Color(redTailMap ? '#ffffff' : '#7b1911'),
-          normalMap: normalMap || null,
-          normalScale: new THREE.Vector2(0.85, 0.85),
-          roughnessMap: roughnessMap || null,
-          roughness: roughnessMap ? 0.62 : 0.38,
-          metalness: 0.04,
-          clearcoat: 0.52,
-          clearcoatRoughness: 0.24
-        });
+        mat = this._sharedDetailedRedTailMat;
       } else {
-        const srcMat = Array.isArray(part.material) ? part.material[0] : part.material;
-        mat = srcMat ? srcMat.clone() : new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#cbb288'),
-          roughness: 0.48,
-          metalness: 0.02
-        });
-        this._boostMaterialTextures(mat);
+        mat = this._sharedDetailedBackMat;
       }
       const mesh = new THREE.Mesh(part.geometry, mat);
       mesh.castShadow = true;
@@ -577,71 +656,7 @@ export class SceneManager {
       group.add(mesh);
     }
 
-    // Ultra-fine dense flowing golden dashed dust outline strictly OUTSIDE the stick silhouette
-    const margin = 0.0028;
-    const hw = 0.0076 + margin;
-    const yTop = 0.1275 + margin;
-    const yShoulder = -0.1275 + 0.036;
-    const yTip = -0.1275 - margin - 0.0010;
-
-    const outlineVerts = [
-      [-hw, yShoulder],
-      [-hw, yTop],
-      [hw, yTop],
-      [hw, yShoulder],
-      [0.0, yTip],
-      [-hw, yShoulder]
-    ];
-
-    const segLengths = [];
-    let totalLen = 0;
-    for (let i = 0; i < outlineVerts.length - 1; i++) {
-      const dx = outlineVerts[i + 1][0] - outlineVerts[i][0];
-      const dy = outlineVerts[i + 1][1] - outlineVerts[i][1];
-      const l = Math.hypot(dx, dy);
-      segLengths.push(l);
-      totalLen += l;
-    }
-
-    const pCount = 240;
-    const pPos = new Float32Array(pCount * 3);
-    const pNormal = new Float32Array(pCount * 2);
-    const pOrder = new Float32Array(pCount);
-    const pSize = new Float32Array(pCount);
-
-    for (let i = 0; i < pCount; i++) {
-      const u = i / pCount;
-      let dist = u * totalLen;
-      let segIdx = 0;
-      while (segIdx < segLengths.length - 1 && dist > segLengths[segIdx]) {
-        dist -= segLengths[segIdx];
-        segIdx++;
-      }
-      const a = outlineVerts[segIdx];
-      const b = outlineVerts[segIdx + 1];
-      const t = segLengths[segIdx] > 0 ? dist / segLengths[segIdx] : 0;
-      const px = a[0] + (b[0] - a[0]) * t;
-      const py = a[1] + (b[1] - a[1]) * t;
-      const edx = b[0] - a[0];
-      const edy = b[1] - a[1];
-      const elen = Math.hypot(edx, edy) || 1;
-      const nx = -edy / elen;
-      const ny = edx / elen;
-
-      pPos[i * 3 + 0] = px;
-      pPos[i * 3 + 1] = py;
-      pPos[i * 3 + 2] = 0.0022;
-      pNormal[i * 2 + 0] = nx;
-      pNormal[i * 2 + 1] = ny;
-      pOrder[i] = u;
-      pSize[i] = 3.2 + (i % 3) * 0.9; // ultra-fine delicate dust points
-    }
-
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute('aNormal', new THREE.BufferAttribute(pNormal, 2));
-    pGeo.setAttribute('aOrder', new THREE.BufferAttribute(pOrder, 1));
-    pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1));
+    const pGeo = this._sharedOutlineGeo;
 
     const particleMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -705,6 +720,78 @@ export class SceneManager {
   hideDetailedStick(stickId) {
     const g = this.detailedStickCache.get(stickId);
     if (g) g.visible = false;
+  }
+
+  prewarmDetailedStick(stickData) {
+    if (!stickData) return null;
+    const g = this.getOrCreateDetailedStick(stickData);
+    g.visible = false;
+    if (typeof this.renderer.initTexture === 'function' && g.userData && g.userData.frontMats) {
+      for (const fm of g.userData.frontMats) {
+        if (fm.map) this.renderer.initTexture(fm.map);
+        if (fm.bumpMap) this.renderer.initTexture(fm.bumpMap);
+      }
+    }
+    return g;
+  }
+
+  warmupGpu(sampleStickData = null) {
+    let sampleStick = null;
+    let prevStickVis = false;
+    let prevStickPos = null;
+    let prevStickScale = null;
+    let prevParticlesVis = false;
+    let prevParticlesOp = 0;
+
+    if (sampleStickData && this.stickPartDefs.length > 0) {
+      sampleStick = this.getOrCreateDetailedStick(sampleStickData);
+      prevStickVis = sampleStick.visible;
+      prevStickPos = sampleStick.position.clone();
+      prevStickScale = sampleStick.scale.clone();
+      sampleStick.visible = true;
+      sampleStick.position.set(0, 0.08, 0.12);
+      sampleStick.scale.setScalar(0.0001);
+      if (sampleStick.userData && sampleStick.userData.particles) {
+        prevParticlesVis = sampleStick.userData.particles.visible;
+        prevParticlesOp = sampleStick.userData.particleMat.uniforms.uOpacity.value;
+        sampleStick.userData.particles.visible = true;
+        sampleStick.userData.particleMat.uniforms.uOpacity.value = 0.5;
+      }
+    }
+
+    const jbSample = this.jiaobeiGroup.children[0] || null;
+    let prevJbVis = false;
+    let prevJbPos = null;
+    let prevJbScale = null;
+    if (jbSample) {
+      prevJbVis = jbSample.visible;
+      prevJbPos = jbSample.position.clone();
+      prevJbScale = jbSample.scale.clone();
+      jbSample.visible = true;
+      jbSample.position.set(0, 0.08, 0.12);
+      jbSample.scale.setScalar(0.0001);
+    }
+
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
+
+    if (sampleStick) {
+      sampleStick.visible = false;
+      sampleStick.position.copy(prevStickPos);
+      sampleStick.scale.copy(prevStickScale);
+      if (sampleStick.userData && sampleStick.userData.particles) {
+        sampleStick.userData.particles.visible = prevParticlesVis;
+        sampleStick.userData.particleMat.uniforms.uOpacity.value = prevParticlesOp;
+      }
+    }
+    if (jbSample) {
+      jbSample.visible = prevJbVis;
+      jbSample.position.copy(prevJbPos);
+      jbSample.scale.copy(prevJbScale);
+    }
+
+    this.update(0.016);
+    this.render();
   }
 
   createBurningStickVisual(stickData) {

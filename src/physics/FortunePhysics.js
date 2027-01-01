@@ -121,6 +121,8 @@ export class FortunePhysics {
     this.dropQueue = [];
     this.dropTimer = 0;
     this.lastShakeSfx = 0;
+    this.stagedCandidates = [];
+    this._prewarmTimer = null;
 
     this.phase = 'idle'; // 'idle' | 'shaking' | 'dropping' | 'review' | 'returning'
     this.onStateChange = () => {};
@@ -182,7 +184,52 @@ export class FortunePhysics {
 
     this._syncAllInTubeInstances(true);
     this.jiaobeiMeshes = this.sm.createJiaobeiPair();
+    this._scheduleNextRoundPrewarm();
     this._notify();
+  }
+
+  _cancelPrewarmTimer() {
+    if (this._prewarmTimer !== null) {
+      if (typeof cancelIdleCallback === 'function' && this._prewarmIsIdle) {
+        cancelIdleCallback(this._prewarmTimer);
+      } else {
+        clearTimeout(this._prewarmTimer);
+      }
+      this._prewarmTimer = null;
+    }
+  }
+
+  _scheduleNextRoundPrewarm() {
+    this._cancelPrewarmTimer();
+    const candidates = this.sticks.filter((s) => s.state === 'in_tube');
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    this.stagedCandidates = candidates.slice(0, 5);
+    let idx = 0;
+
+    const scheduleNext = () => {
+      if (idx >= this.stagedCandidates.length || this.phase !== 'idle') return;
+      const runSlice = () => {
+        this._prewarmTimer = null;
+        if (idx >= this.stagedCandidates.length || this.phase !== 'idle') return;
+        const stick = this.stagedCandidates[idx++];
+        if (stick && stick.state === 'in_tube' && typeof this.sm.prewarmDetailedStick === 'function') {
+          this.sm.prewarmDetailedStick(stick.data);
+        }
+        scheduleNext();
+      };
+      if (typeof requestIdleCallback === 'function') {
+        this._prewarmIsIdle = true;
+        this._prewarmTimer = requestIdleCallback(runSlice, { timeout: 250 });
+      } else {
+        this._prewarmIsIdle = false;
+        this._prewarmTimer = setTimeout(runSlice, 45);
+      }
+    };
+
+    scheduleNext();
   }
 
   _getRestSlot(index) {
@@ -348,13 +395,18 @@ export class FortunePhysics {
       }
     }
 
-    const candidates = this.sticks.filter((s) => s.state === 'in_tube');
-    for (let i = candidates.length - 1; i > 0; i--) {
+    const stagedPool = this.stagedCandidates.filter((s) => s && s.state === 'in_tube');
+    const stagedSet = new Set(stagedPool);
+    const remaining = this.sticks.filter((s) => s.state === 'in_tube' && !stagedSet.has(s));
+    for (let i = remaining.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
     }
+    const chosen = stagedPool.concat(remaining).slice(0, countToDrop);
+    const chosenSet = new Set(chosen);
+    this.stagedCandidates = this.stagedCandidates.filter((s) => !chosenSet.has(s));
 
-    this.dropQueue = candidates.slice(0, countToDrop);
+    this.dropQueue = chosen;
     this.dropTimer = 0.04;
     this.phase = 'dropping';
     this.ejectMomentum = 0;
@@ -790,6 +842,7 @@ export class FortunePhysics {
 
     if (this.phase === 'returning' && allReturned) {
       this.phase = 'idle';
+      this._scheduleNextRoundPrewarm();
       this._notify();
     }
 

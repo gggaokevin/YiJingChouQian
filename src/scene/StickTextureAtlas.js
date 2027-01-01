@@ -218,11 +218,12 @@ export class StickTextureFactory {
     ctx.fillRect(marginX, frameTop, w - marginX * 2, 3);
     ctx.fillRect(marginX, frameTop + frameH - 3, w - marginX * 2, 3);
 
-    // Bump canvas with natural vertical bamboo vascular grain streaks beneath deeply carved glyphs
+    // Bump canvas at half-resolution (128x1024 -> 4x faster paint/upload/mipmap) scaled cleanly to logical (256, 2048)
     const bumpCanvas = document.createElement('canvas');
-    bumpCanvas.width = w;
-    bumpCanvas.height = h;
+    bumpCanvas.width = w / 2;
+    bumpCanvas.height = h / 2;
     const bctx = bumpCanvas.getContext('2d');
+    bctx.scale(0.5, 0.5);
     bctx.fillStyle = '#cfcfcf';
     bctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 64; i++) {
