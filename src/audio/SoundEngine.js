@@ -152,9 +152,14 @@ export class SoundEngine {
     const ids = (this.picks[group] && this.picks[group].length > 0)
       ? this.picks[group]
       : (DEFAULT_PICKS[group] || []);
-    const candidates = ids
+    let candidates = ids
       .filter((id) => this.buffersById.has(id))
       .map((id) => ({ id, buffer: this.buffersById.get(id) }));
+    if (candidates.length === 0) {
+      candidates = (DEFAULT_PICKS[group] || [])
+        .filter((id) => this.buffersById.has(id))
+        .map((id) => ({ id, buffer: this.buffersById.get(id) }));
+    }
     if (candidates.length === 0) return null;
     return candidates[Math.floor(Math.random() * candidates.length)];
   }

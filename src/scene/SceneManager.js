@@ -313,25 +313,6 @@ export class SceneManager {
     }
   }
 
-  async _loadStudioHDRI() {
-    try {
-      const rgbeLoader = new RGBELoader();
-      const hdrTex = await rgbeLoader.loadAsync('./env/studio.hdr');
-      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      pmrem.compileEquirectangularShader();
-      const envRT = pmrem.fromEquirectangular(hdrTex);
-      hdrTex.dispose();
-      pmrem.dispose();
-      if (this.envMap) this.envMap.dispose();
-      this.envMap = envRT.texture;
-      this.scene.environment = this.envMap;
-      this.applyLightingMode(this.config.lightingMode);
-    } catch {
-      // Keep fallback environment
-    }
-  }
-
   async loadAssets(onProgress = null) {
     const progressMap = new Map();
     const reportProgress = (url, ev) => {
